@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useState, useEffect, useRef } from 'react';
-import { FiSearch, FiHeart, FiShoppingBag, FiUser, FiMenu } from 'react-icons/fi';
+import { FiHeart, FiShoppingBag, FiUser, FiMenu } from 'react-icons/fi';
 import TopBar from './Topbar';
 import LocationDropdown from '../common/LocationDropdown';
-import { useCategories } from '../../hooks/useCategories';
+import { useMenu } from '../../hooks/useMenu';
+import MegaMenu from './MegaMenu';
 import Search from '../Search';
 import { useSelector, useDispatch } from 'react-redux';
 import { logout } from '@/app/redux/features/authSlice';
@@ -13,291 +14,221 @@ import { clearAuthDB } from '../../services/authDB';
 import { cartService } from '@/app/services/cart/cartService';
 import SideDrawer from '../common/SideDrawer';
 import MobileMenuDrawer from './MobileMenuDrawer';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { clearCart } from '../../services/indexedDB';
 import { getCategoryRoute } from '@/app/shared/utils/getCategoryRoute';
 import MenuSkeleton from '../skeletons/MenuSkeleton';
+import Logo from '../brand/Logo';
 
 const Header = () => {
   const [isScrolled, setIsScrolled] = useState(false);
-  const { categories, loading } = useCategories();
-  const [searchCategory, setSearchCategory] = useState('');
+  const { menu, loading } = useMenu();
+  const departments = menu.departments;
   const dispatch = useDispatch();
   const { user, isAuthenticated } = useSelector((state) => state.auth);
   const [showMenu, setShowMenu] = useState(false);
-  const menuRef = useRef(null); // Ref for the menu container
+  const menuRef = useRef(null);
   const [cartItems, setCartItems] = useState([]);
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   const pathname = usePathname();
+  const router = useRouter();
 
   useEffect(() => {
-    const handleScroll = () => {
-      if (window.scrollY > 50) {
-        setIsScrolled(true);
-      } else {
-        setIsScrolled(false);
-      }
-    };
-
+    const handleScroll = () => setIsScrolled(window.scrollY > 50);
     window.addEventListener('scroll', handleScroll);
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Effect to handle clicks outside the menu
   useEffect(() => {
     function handleClickOutside(event) {
-      if (menuRef.current && !menuRef.current.contains(event.target)) {
-        setShowMenu(false);
-      }
+      if (menuRef.current && !menuRef.current.contains(event.target)) setShowMenu(false);
     }
-    // Bind the event listener
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      // Unbind the event listener on clean up
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
-  }, [menuRef]);
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
-  // Effect to fetch cart items on mount and listen for updates
   useEffect(() => {
     const fetchCartItems = async () => {
       try {
         const response = await cartService.getCartItems();
-        if (response.success && response.data?.items) {
-          setCartItems(response.data.items);
-        } else if (response.success && response.data?.cart) {
-          // Handle new API response structure
-          setCartItems(response.data.items || []);
-        } else if (response.success && Array.isArray(response.data)) { // Handle IndexedDB structure
-          setCartItems(response.data);
-        } else {
-          console.error('Failed to fetch cart items:', response.message);
-          setCartItems([]);
-        }
-      } catch (error) {
-        console.error('Error fetching cart items:', error);
+        const items = !response.success ? [] : (Array.isArray(response.data) ? response.data : (response.data?.items || []));
+        // Items saved for later are not in the cart.
+        setCartItems(items.filter((item) => !item.saveForLater));
+      } catch {
         setCartItems([]);
       }
     };
-
-    // Initial fetch
     fetchCartItems();
+    const handleCartUpdate = () => fetchCartItems();
+    window.addEventListener('cartUpdate', handleCartUpdate);
+    return () => window.removeEventListener('cartUpdate', handleCartUpdate);
+  }, []);
 
-    // Listen for cart updates
-    const handleCartUpdate = () => {
-      fetchCartItems(); // Re-fetch cart when update event is dispatched
-    };
-
-    if (typeof window !== 'undefined') {
-      window.addEventListener('cartUpdate', handleCartUpdate);
-    }
-
-    // Cleanup listener
-    return () => {
-      if (typeof window !== 'undefined') {
-        window.removeEventListener('cartUpdate', handleCartUpdate);
-      }
-    };
-  }, []); // Empty dependency array means this runs once on mount and cleans up on unmount
-
-  // Effect to control cart drawer visibility based on route and cart items
+  // Only auto-open the drawer on desktop (/gp/cart route)
   useEffect(() => {
-    if (pathname === '/gp/cart' && cartItems.length > 0) {
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+    if (!isMobile && pathname === '/gp/cart' && cartItems.length > 0) {
       setIsCartDrawerOpen(true);
     } else {
       setIsCartDrawerOpen(false);
     }
-  }, [pathname, cartItems.length]); // Re-run when route or cart item count changes
+  }, [pathname, cartItems.length]);
 
   const handleLogout = async () => {
     try {
-      console.log('Cookies before logout:', document.cookie);
-      // Clear localStorage
-      ['geniezy_token', 'geniezy_user', 'geniezy_token_expiry'].forEach(key =>
-        localStorage.removeItem(key)
-      );
-  
-      // Clear cookie
+      ['geniezy_token', 'geniezy_user', 'geniezy_token_expiry'].forEach(k => localStorage.removeItem(k));
       document.cookie = 'isLoggedIn=; path=/; max-age=0';
-      document.cookie = 'token=; path=/; max-age=0'; // Clear token cookie for SSR
-  
-      console.log('Cookies after clearing isLoggedIn:', document.cookie);
-  
-      // Clear IndexedDB (wait for it to complete)
+      document.cookie = 'token=; path=/; max-age=0';
       await clearAuthDB();
-      await clearCart(); // Clear cart from IndexedDB
-  
-      // Dispatch logout action
+      await clearCart();
       dispatch(logout());
-  
-      // Redirect after everything is cleared
       window.location.href = '/';
     } catch (error) {
       console.error('Logout failed:', error);
     }
-    setShowMenu(false); // Close menu on logout
+    setShowMenu(false);
   };
 
-  // Toggle menu visibility on click
-  const handleMenuClick = () => {
-    setShowMenu(!showMenu);
-  };
-
-  // Handle cart icon click
+  // Cart icon: on mobile → go to /cart page; on desktop → open drawer
   const handleCartClick = () => {
-    setIsCartDrawerOpen(true);
+    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+    if (isMobile) {
+      router.push('/cart');
+    } else {
+      setIsCartDrawerOpen(true);
+    }
   };
 
-  // Handle closing the cart drawer
-  const handleCloseCartDrawer = () => {
-    setIsCartDrawerOpen(false);
-  };
+  const cartCount = cartItems.reduce((n, item) => n + (Number(item.quantity) || 1), 0);
 
   return (
-    <header className="w-full bg-white">
-      {/* Top Bar - Hidden on scroll */}
-      <TopBar isScrolled={isScrolled} />
+    <header className="w-full bg-white border-b border-gray-100 sticky top-0 z-40 shadow-sm">
+      {/* Top promo bar — hidden on mobile to save vertical space */}
+      <div className="hidden md:block">
+        <TopBar isScrolled={isScrolled} />
+      </div>
 
-      {/* Middle Bar - Always visible, sticky on scroll */}
-      <div className={`w-full bg-white py-2 transition-all duration-300 ${isScrolled ? 'fixed top-0 left-0 right-0 shadow-md z-50' : ''}`}>
-        {/*
-          Mobile (<md): wraps to two rows via flex-wrap — logo + icons on
-          row 1, full-width search on row 2 — using `order-*` so nothing
-          about the md+ (tablet/desktop) single-row layout/order changes.
-          This only fixes overflow (Search previously had a fixed w-3xl
-          that never fit a phone screen); it doesn't restyle anything.
-        */}
-        <div className="container-fluid mx-auto flex flex-wrap md:flex-nowrap items-center gap-y-2 px-4 justify-between">
-          <div className="flex items-center gap-2 order-1">
-            {/* Mobile hamburger — opens MobileMenuDrawer (categories grid +
-                the LocationDropdown, which is otherwise hidden below md). */}
-            <button
-              onClick={() => setIsMobileMenuOpen(true)}
-              aria-label="Open menu"
-              className="md:hidden text-gray-700 -ml-1 p-1"
-            >
-              <FiMenu className="w-6 h-6" />
-            </button>
-            <Link href="/">
-              {/* <img src="/3.png" alt="Logo" width={100} height={100} /> */}
-              <h1 className="text-xl font-bold">Snapzo</h1>
-            </Link>
-          </div>
+      {/* ── Main header row ─────────────────────────────────────────── */}
+      <div className="w-full bg-white">
+        <div className="w-full px-3 md:px-4 lg:px-6 flex items-center gap-2 md:gap-4 h-14 md:h-16">
 
-          <div className="w-full order-3 md:order-2 md:flex-1 md:max-w-1xl md:w-auto md:mx-8">
-            <div className="flex items-center">
+          {/* Hamburger (mobile only) */}
+          <button
+            onClick={() => setIsMobileMenuOpen(true)}
+            aria-label="Open menu"
+            className="md:hidden flex items-center justify-center w-9 h-9 text-gray-700 shrink-0"
+          >
+            <FiMenu className="w-5 h-5" />
+          </button>
 
-              <Search />
+          {/* Logo */}
+          <Link href="/" className="shrink-0" aria-label="Oykloom home">
+            <Logo className="h-6 md:h-7 w-auto" />
+          </Link>
 
-
-            </div>
-          </div>
-
-          <div className="ml-auto order-2 md:order-3 hidden md:block">
+          {/* Location — desktop only */}
+          <div className="hidden md:block shrink-0">
             <LocationDropdown />
           </div>
 
-          <div className="flex items-center space-x-6 ml-6 order-2 md:order-4">
-            {/* Wishlist — real page now (Phase 4, M9), previously a
-                permanently-commented-out dead link with a hardcoded "0". */}
-            <Link href="/wishlist" className="relative">
-              <FiHeart className="w-6 h-6 text-black" />
+          {/* Search — takes remaining space */}
+          <div className="flex-1 min-w-0">
+            <Search />
+          </div>
+
+          {/* Right icons */}
+          <div className="flex items-center gap-3 md:gap-5 shrink-0">
+            {/* Wishlist */}
+            <Link href="/wishlist" aria-label="Wishlist" className="relative hidden sm:block">
+              <FiHeart className="w-5 h-5 md:w-6 md:h-6 text-gray-700" />
             </Link>
-            {/* Cart Icon */}
-            <div className="relative cursor-pointer" onClick={handleCartClick}>
-              <FiShoppingBag className="w-6 h-6 text-black" />
-              {cartItems.length > 0 && (
-                <span className="absolute -top-2 -right-2 bg-[#004bad] text-white rounded-full w-5 h-5 flex items-center justify-center text-xs">
-                  {cartItems.length}
+
+            {/* Cart */}
+            <button onClick={handleCartClick} aria-label="Cart" className="relative">
+              <FiShoppingBag className="w-5 h-5 md:w-6 md:h-6 text-gray-700" />
+              {cartCount > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 bg-brand text-white rounded-full w-4 h-4 md:w-5 md:h-5 flex items-center justify-center text-[10px] md:text-xs font-bold">
+                  {cartCount > 9 ? '9+' : cartCount}
                 </span>
               )}
-            </div>
-            <div className="flex items-center">
-              <FiUser className="w-6 h-6 mr-2 text-black" />
+            </button>
+
+            {/* User */}
+            <div className="flex items-center gap-1">
               {isAuthenticated ? (
                 <div
-                  className="relative flex items-center"
-                  onClick={handleMenuClick} // Open/close on click
-                  ref={menuRef} // Attach ref to the container
+                  className="relative flex items-center cursor-pointer"
+                  onClick={() => setShowMenu(v => !v)}
+                  ref={menuRef}
                 >
-                  <span className="font-semibold cursor-pointer flex items-center">
+                  <FiUser className="w-5 h-5 md:w-6 md:h-6 text-gray-700" />
+                  <span className="hidden md:inline ml-1 text-sm font-semibold text-gray-900 max-w-[80px] truncate">
                     {user?.name || user?.phone}
-                    <svg className="inline ml-1 w-3 h-3" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" /></svg>
                   </span>
                   {showMenu && (
-                    
-                    <div className="absolute top-full right-0 mt-1 w-48 bg-white border border-gray-100 rounded shadow-lg z-50">
-
-                      <Link href="/orders" className='block w-full text-left px-4 py-2 text-sm hover:bg-gray-100'>Profile edits</Link>
-                      <Link href="/orders" className='block w-full text-left px-4 py-2 text-sm hover:bg-gray-100'>Orders</Link>
-                      <Link href="/orders" className='block w-full text-left px-4 py-2 text-sm hover:bg-gray-100'>Address book</Link>
-                      <Link href="/orders" className='block w-full text-left px-4 py-2 text-sm hover:bg-gray-100'>Payment methods</Link>
-                      <Link href="/orders" className='block w-full text-left px-4 py-2 text-sm hover:bg-gray-100'>Saved payment details</Link>
-                      <button
-                        onClick={handleLogout}
-                        className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-100"
-                      >
-                        Logout
+                    <div className="absolute top-full right-0 mt-2 w-52 bg-white border border-gray-100 rounded-xl shadow-lg z-50 py-1 overflow-hidden">
+                      <Link href="/account" className="block px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">Your account</Link>
+                      <Link href="/orders" className="block px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">My Orders</Link>
+                      <Link href="/returns" className="block px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">Returns &amp; refunds</Link>
+                      <Link href="/wishlist" className="block px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">Wishlist</Link>
+                      <div className="border-t border-gray-100 my-1" />
+                      <button onClick={handleLogout} className="block w-full text-left px-4 py-2.5 text-sm text-red-500 hover:bg-gray-50">
+                        Sign Out
                       </button>
                     </div>
                   )}
                 </div>
               ) : (
-                <div className="flex flex-col">
-                  <Link href="/login" className="text-sm text-black">Log In</Link>
-                  <Link href="/register" className="text-sm font-semibold text-black">Register</Link>
-                </div>
+                <Link
+                  href={`/login?redirect=${encodeURIComponent(pathname)}`}
+                  className="flex items-center gap-1 text-sm font-semibold text-gray-700 hover:text-brand transition-colors"
+                >
+                  <FiUser className="w-5 h-5 md:w-6 md:h-6" />
+                  <span className="hidden sm:inline">Sign In</span>
+                </Link>
               )}
             </div>
           </div>
         </div>
       </div>
 
-      {/* Navigation Bar - Hidden on scroll */}
-      <div className={`w-full bg-white border-t border-gray-200 transition-all duration-300 ${isScrolled ? 'h-0 overflow-hidden opacity-0' : 'h-auto opacity-100'}`}>
-
-        <div className="container mx-auto max-w-7xl"> 
-          <nav className="flex flex-wrap justify-center px-4 py-2 text-black">
-            <Link href="/" className="whitespace-nowrap flex items-center hover:text-blue-500 mr-8">
-              <span className="text-sm font-semibold">Snapzo deals</span>
-
-            </Link>
+      {/* ── Desktop category nav bar ─────────────────────────────────── */}
+      {/* Hidden on mobile — categories are in the hamburger drawer instead */}
+      <div className="hidden md:block w-full bg-white border-t border-gray-100">
+        <div className="w-full px-4 lg:px-6 flex items-center gap-1 py-1">
+          <MegaMenu departments={departments} />
+          <nav aria-label="Departments" className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
             {loading ? (
               <MenuSkeleton />
             ) : (
-              categories.slice(0, 7).map((category) => (
+              departments.map((category) => (
                 <Link
                   key={category._id}
                   href={getCategoryRoute(category)}
-                  className="whitespace-nowrap flex items-center text-sm font-medium hover:text-blue-500 mr-8"
+                  className="whitespace-nowrap px-3 py-1.5 text-sm font-medium text-gray-700 rounded-md hover:bg-gray-100 hover:text-brand transition-colors shrink-0"
                 >
                   {category.name}
                 </Link>
               ))
             )}
-            <Link href="/" className="whitespace-nowrap flex items-center hover:text-blue-500 mr-8">
-              <span className="text-sm font-semibold">Buy Again</span>
-            </Link>
           </nav>
         </div>
       </div>
 
-      {/* Cart Side Drawer */}
-      <SideDrawer isOpen={isCartDrawerOpen} onClose={handleCloseCartDrawer} cartItems={cartItems} />
+      {/* Cart drawer (desktop only) */}
+      <SideDrawer isOpen={isCartDrawerOpen} onClose={() => setIsCartDrawerOpen(false)} cartItems={cartItems} />
 
-      {/* Mobile hamburger menu drawer */}
+      {/* Mobile menu drawer */}
       <MobileMenuDrawer
         isOpen={isMobileMenuOpen}
         onClose={() => setIsMobileMenuOpen(false)}
-        categories={categories}
+        categories={departments}
         loading={loading}
       />
-
     </header>
   );
 };
 
 export default Header;
-    

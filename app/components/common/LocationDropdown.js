@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { ChevronDown } from 'lucide-react';
 
 const LOCATION_KEY = 'user_location';
 const LOCATION_EXPIRY_DAYS = 30;
+/** Fired on window whenever the delivery location changes. */
+export const LOCATION_EVENT = 'oykloom:location';
 
 const saveLocationToLocalStorage = (location) => {
   if (typeof window === 'undefined') return; // Check if we're in browser
@@ -16,6 +18,8 @@ const saveLocationToLocalStorage = (location) => {
   };
 
   localStorage.setItem(LOCATION_KEY, JSON.stringify(data));
+  // Lists on the page refetch for the new place instead of reloading the page.
+  window.dispatchEvent(new CustomEvent(LOCATION_EVENT, { detail: location }));
 };
 
 const getLocationFromLocalStorage = () => {
@@ -40,101 +44,134 @@ const getLocationFromLocalStorage = () => {
 
 export { getLocationFromLocalStorage, saveLocationToLocalStorage };
 
+const shopApi = async () => (await import('@/app/redux/services/apiService')).default;
+
+/** Browser position, with a buyer-readable reason when it can't be had. */
+async function currentPosition() {
+  if (typeof navigator === 'undefined' || !navigator.geolocation) {
+    throw new Error('This browser can’t share your location. Enter your pincode instead.');
+  }
+  if (typeof window !== 'undefined' && window.isSecureContext === false) {
+    throw new Error('Location only works on a secure (https) page. Enter your pincode instead.');
+  }
+  try {
+    const status = await navigator.permissions?.query?.({ name: 'geolocation' });
+    if (status?.state === 'denied') {
+      throw Object.assign(new Error('Location is blocked for this site. Allow it from the lock icon next to the address bar, or enter your pincode.'), { final: true });
+    }
+  } catch (e) {
+    if (e?.final) throw e; // permissions API missing or unsupported: just ask
+  }
+  const ask = (options) => new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, options));
+  try {
+    // A recent fix is fine for a delivery area; Wi-Fi positioning answers fastest.
+    return await ask({ enableHighAccuracy: false, timeout: 15000, maximumAge: 10 * 60 * 1000 });
+  } catch (err) {
+    if (err?.code === 3) {
+      try { return await ask({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }); } catch (again) { err = again; }
+    }
+    if (err?.code === 1) throw new Error('Location permission was turned down. Allow location for this site, or enter your pincode.');
+    if (err?.code === 2) throw new Error('Your device couldn’t work out where you are (location services may be off). Enter your pincode instead.');
+    throw new Error('Finding your location took too long. Try again, or enter your pincode.');
+  }
+}
+
+/** Browser location → saved delivery location (named via the shop API). Throws a buyer-readable message. */
+export async function detectAndSaveLocation() {
+  const position = await currentPosition();
+  const { latitude, longitude } = position.coords;
+  let place = {};
+  try {
+    const api = await shopApi();
+    const response = await api.post('/v1/shop/gz/location/reverse', { lat: latitude, lng: longitude });
+    place = response.data?.data || {};
+  } catch {
+    // The point alone is enough to find nearby stores; the name is only for the label.
+  }
+  const location = {
+    city: place.city || '',
+    locality: place.locality || '',
+    pincode: place.pincode || '',
+    label: place.label || '',
+    latitude,
+    longitude,
+    source: 'gps',
+  };
+  saveLocationToLocalStorage(location);
+  return location;
+}
+
+/** Pincode → saved delivery location, via the shop API. Throws a buyer-readable message. */
+export async function resolveAndSavePincode(raw) {
+  const pincode = String(raw || '').trim();
+  if (!/^\d{6}$/.test(pincode)) throw new Error('Enter a 6-digit pincode.');
+  try {
+    const api = await shopApi();
+    const response = await api.post('/v1/shop/gz/location/resolve', { pincode });
+    const d = response.data.data;
+    const location = {
+      city: d.city || '',
+      locality: d.locality || '',
+      pincode: d.pincode || pincode,
+      label: d.label || '',
+      latitude: d.latitude,
+      longitude: d.longitude,
+      source: 'pincode',
+    };
+    saveLocationToLocalStorage(location);
+    return location;
+  } catch (err) {
+    throw new Error(err.response?.data?.message || 'We couldn’t check that pincode right now. Try again in a moment.');
+  }
+}
+
+/** Short label for the header: "Bandra, Mumbai 400050", "Jaipur 302001", "Pincode 400050"… */
+export function locationLabel(location) {
+  if (!location) return 'Set location';
+  if (location.label) return location.label;
+  const city = location.city && !/^(unknown|current location|pincode \d+)$/i.test(location.city) ? location.city : '';
+  const pin = location.pincode && location.pincode !== 'Unknown' ? location.pincode : '';
+  if (city && pin && !city.includes(pin)) return `${city} ${pin}`;
+  return city || (pin ? `Pincode ${pin}` : 'Current location');
+}
+
 const LocationDropdown = () => {
   const [open, setOpen] = useState(false);
-  const [location, setLocation] = useState({
-    city: 'Unknown',
-    pincode: 'Unknown'  
-  });
-  const [loading, setLoading] = useState(false);
+  const [location, setLocation] = useState(null);
+  const [pincode, setPincode] = useState('');
+  const [busy, setBusy] = useState(null); // 'detect' | 'pincode' | null
+  const [error, setError] = useState(null);
   const [isMounted, setIsMounted] = useState(false);
+  const boxRef = useRef(null);
 
   useEffect(() => {
     setIsMounted(true);
-    // Load saved location if available
-    const storedLocation = getLocationFromLocalStorage();
-    if (storedLocation) {
-      setLocation(storedLocation);
-    }
-
-    // Load Google Maps script
-    const loadGoogleMapsScript = () => {
-      const script = document.createElement('script');
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY}&libraries=places`;
-      script.async = true;
-      script.defer = true;
-      document.head.appendChild(script);
-    };
-
-    if (!window.google?.maps) {
-      loadGoogleMapsScript();
-    }
+    setLocation(getLocationFromLocalStorage());
   }, []);
 
-  const handleDetectLocation = async () => {
-    if (!navigator.geolocation) {
-      alert('Geolocation is not supported by your browser');
-      return;
-    }
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (boxRef.current && !boxRef.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
 
-    setLoading(true);
+  // Every product list on the page was loaded for the old location, so reload.
+  const apply = (next) => {
+    setLocation(next);
+    setOpen(false);
+    window.location.reload();
+  };
 
+  const run = async (kind, fn) => {
+    setBusy(kind);
+    setError(null);
     try {
-      const position = await new Promise((resolve, reject) => {
-        navigator.geolocation.getCurrentPosition(resolve, reject);
-      });
-
-      const { latitude, longitude } = position.coords;
-
-      // Reverse-geocoding to a human-readable city/pincode is a display
-      // nicety, not required for the coordinates themselves to be valid —
-      // if it fails (e.g. a Maps API key/billing issue), still save the
-      // working lat/lng rather than losing the whole location capture.
-      let city = '';
-      let pincode = '';
-      try {
-        const geocoder = new window.google.maps.Geocoder();
-        const response = await new Promise((resolve, reject) => {
-          geocoder.geocode(
-            { location: { lat: latitude, lng: longitude } },
-            (results, status) => {
-              if (status === 'OK') {
-                resolve(results);
-              } else {
-                reject(new Error('Geocoding failed'));
-              }
-            }
-          );
-        });
-
-        const addressComponents = response[0].address_components;
-        addressComponents.forEach((component) => {
-          if (component.types.includes('locality')) {
-            city = component.long_name;
-          }
-          if (component.types.includes('postal_code')) {
-            pincode = component.long_name;
-          }
-        });
-      } catch (geocodeError) {
-        console.warn('Reverse geocoding failed, keeping coordinates:', geocodeError);
-      }
-
-      const newLocation = {
-        city: city || 'Current Location',
-        pincode: pincode || 'Unknown',
-        latitude: latitude,
-        longitude: longitude
-      };
-
-      setLocation(newLocation);
-      saveLocationToLocalStorage(newLocation); // Save with new fields
-
-    } catch (error) {
-      console.error('Error getting location:', error);
-      alert('Failed to get your location. Please try again.');
+      apply(await fn());
+    } catch (e) {
+      setError(e.message);
     } finally {
-      setLoading(false);
+      setBusy(null);
     }
   };
 
@@ -144,28 +181,52 @@ const LocationDropdown = () => {
   }
 
   return (
-    <div className="relative text-sm">
-      <div
-        className="flex items-center cursor-pointer"
+    <div className="relative text-sm" ref={boxRef}>
+      <button
+        type="button"
+        className="flex items-center"
         onClick={() => setOpen(!open)}
+        aria-expanded={open}
       >
         <span className="text-gray-500 mr-1">Delivering to</span>
-        <span className="text-gray-700 mr-1">{location.city}</span>
+        <span className="text-gray-700 mr-1 max-w-[140px] truncate">{locationLabel(location)}</span>
         <ChevronDown className="w-4 h-4 text-gray-500" />
-      </div>
+      </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-64 bg-white border border-gray-200 rounded-md shadow-lg z-50 p-4">
-          <p className="text-gray-700 text-sm mb-2">
-            Unknown, {location.city}, {location.state}, {location.pincode}
-          </p>
+        <div className="absolute left-0 md:left-auto md:right-0 mt-2 w-72 bg-white border border-gray-200 rounded-md shadow-lg z-50 p-4">
+          <p className="text-xs text-gray-500">Products and delivery times are shown for</p>
+          <p className="text-sm font-medium text-gray-800 mb-3">{locationLabel(location)}</p>
+
+          {error && <p className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-md px-2 py-1.5 mb-3">{error}</p>}
+
           <button
-            onClick={handleDetectLocation}
-            disabled={loading}
-            className={`bg-[#004bad] text-white px-3 py-1 rounded hover:bg-indigo-700 text-sm ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
+            type="button"
+            onClick={() => run('detect', detectAndSaveLocation)}
+            disabled={!!busy}
+            className="w-full bg-[#004bad] text-white px-3 py-2 rounded-full text-sm font-semibold hover:bg-[#003a8c] disabled:opacity-60"
           >
-            {loading ? 'Detecting Location...' : 'Detect My Location'}
+            {busy === 'detect' ? 'Detecting…' : 'Use my current location'}
           </button>
+
+          <form
+            className="mt-3 flex gap-2"
+            onSubmit={(e) => { e.preventDefault(); run('pincode', () => resolveAndSavePincode(pincode)); }}
+          >
+            <input
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              placeholder="Or enter pincode"
+              aria-label="Pincode"
+              value={pincode}
+              onChange={(e) => setPincode(e.target.value.replace(/\D/g, ''))}
+              className="flex-1 min-w-0 border border-gray-300 rounded-md px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#004bad]"
+            />
+            <button type="submit" disabled={!!busy} className="px-3 py-1.5 rounded-md border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60">
+              {busy === 'pincode' ? '…' : 'Apply'}
+            </button>
+          </form>
         </div>
       )}
     </div>

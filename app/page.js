@@ -1,98 +1,173 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import CategorySection from './components/home/CategorySection';
-import HeroSection from './components/home/HeroSection';
-import FestiveCategory from './components/home/FestiveCategory';
-
-import RecentViewProducts from './components/home/RecentViewProducts';
-import ProductSlider from "./components/home/ProductSlider";
-import RecommendationRail from './components/common/RecommendationRail';
-import { homeFeedApi } from './redux/services/apiService';
-import { getLocationFromLocalStorage } from './components/common/LocationDropdown';
+import { Fragment, useEffect, useState } from 'react';
+import Link from 'next/link';
+import ProductRow from './components/common/products/ProductRow';
+import LocationPrompt from './components/common/LocationPrompt';
+import HeroCarousel from './components/home/HeroCarousel';
+import { GridRow } from './components/home/HomeGrid';
+import HomeMosaic from './components/home/HomeMosaic';
+import { homeFeedApi, eventApi } from './redux/services/apiService';
 import { getAnonymousId } from './services/browsingHistory/anonymousId';
+import { useDeliveryLocation } from './hooks/useDeliveryLocation';
+import { getCategoryRoute } from './shared/utils/getCategoryRoute';
+import { categoryIcon } from './shared/utils/categoryIcon';
 
-const DEFAULT_TAGLINE = 'Shop now your favorite products with extra 60% off';
+// Rows without their own "See all" target get one here.
+const ROW_LINKS = { trending: '/search?sort=trending', popular: '/search?sort=popular' };
+const MAX_BEST_ROWS = 4;
+const EMPTY = { hero: [], grid: [], mosaic: null, rows: [], sponsored: [], departments: [] };
 
-// Cold-start placeholders shown only until the first /home-feed response
-// arrives (or if it comes back empty) — same look as the old hardcoded
-// sliders, just not left on screen once real sections are known.
-const FALLBACK_TITLE = 'Handpicked for you';
+function rowLink(row) {
+  if (row.link) return row.link;
+  if (row.type === 'best' && row.category_id) return `${getCategoryRoute({ _id: row.category_id, slug: row.category_slug })}&sort=popular`;
+  return ROW_LINKS[row.key] || null;
+}
 
+const inFours = (list) => list.reduce((out, item, i) => {
+  if (i % 4 === 0) out.push([]);
+  out[out.length - 1].push(item);
+  return out;
+}, []);
+
+/** Phones: departments as a swipeable strip (the header menu covers larger screens). */
+function Departments({ departments }) {
+  if (!departments?.length) return null;
+  return (
+    <nav aria-label="Departments" className="border-b border-gray-200 bg-white md:hidden">
+      <ul className="flex gap-1 overflow-x-auto px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {departments.map((d) => {
+          const Icon = categoryIcon(d);
+          return (
+            <li key={d._id} className="shrink-0">
+              <Link href={getCategoryRoute(d)} className="group flex w-[72px] flex-col items-center gap-1 rounded-lg px-1 py-1 text-center focus-visible:outline-2 focus-visible:outline-brand">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand/10 text-brand transition-colors duration-150 group-hover:bg-brand group-hover:text-white">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="line-clamp-2 text-[11px] font-medium leading-tight text-gray-800">{d.name}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+  );
+}
+
+/**
+ * Home, all computed by the server from the catalogue and buyer behaviour:
+ * offer slides, rows of four-tile cards (budget picks, top deals, one card
+ * per department), the offer mosaic after the first row of cards and,
+ * between the card rows, product rows (recommended, trending, deals, best in
+ * each department, new arrivals). Sponsored products keep their own
+ * labelled row.
+ */
 export default function Home() {
-  const [sections, setSections] = useState(null); // null = not fetched yet
-  const [loading, setLoading] = useState(true);
+  const { ready, location } = useDeliveryLocation();
+  const [feed, setFeed] = useState(null);
+  const [error, setError] = useState(false);
 
   useEffect(() => {
-    const fetchFeed = async () => {
-      try {
-        setLoading(true);
-        const location = getLocationFromLocalStorage();
-        const response = await homeFeedApi.getFeed({
-          lat: location?.latitude,
-          lng: location?.longitude,
-          anonId: getAnonymousId(),
-        });
-        if (response.success) {
-          setSections(response.data.sections || []);
-        }
-      } catch (error) {
-        console.error('Error fetching home feed:', error);
-        setSections([]);
-      } finally {
-        setLoading(false);
-      }
-    };
+    if (!ready) return undefined;
+    let alive = true;
+    setError(false);
+    homeFeedApi.getFeed({ lat: location?.latitude, lng: location?.longitude, anonId: getAnonymousId(), includeOutOfRange: true })
+      .then((res) => { if (alive) setFeed(res?.success ? { ...EMPTY, ...res.data } : EMPTY); })
+      .catch(() => { if (alive) { setError(true); setFeed((f) => f || EMPTY); } });
+    return () => { alive = false; };
+  }, [ready, location]);
 
-    fetchFeed();
-  }, []);
+  const loading = !feed;
+  const grid = feed?.grid || [];
+  const sponsored = feed?.sponsored || [];
+  const hasRecentCard = grid.some((c) => c.key === 'recent');
 
-  // Same 4 ProductSlider slots the page always had, interleaved with the
-  // same static sections in the same order — only each slot's title/products
-  // now come from the dynamic home feed instead of being hardcoded.
-  const slot = (index) => {
-    const section = sections?.[index];
-    if (!loading && sections && !section) return null; // fewer real sections than slots — skip, don't repeat old data
-    return (
-      <ProductSlider
-        title={section?.title || FALLBACK_TITLE}
-        tagline={DEFAULT_TAGLINE}
-        products={section?.products || []}
-        externalLoading={loading}
+  const track = (type, product, position, placement = 'homepage') => eventApi.track({
+    eventType: type === 'personalized' ? 'recommendation_click' : 'product_click',
+    productId: product.product_id,
+    categoryId: product.category_id?._id,
+    source: 'homepage',
+    placement,
+    basedOn: type,
+    position,
+    anonId: getAnonymousId(),
+  });
+
+  // Product rows, in the server's order, with sponsored second; best-in rows capped
+  // because every department already has its own card.
+  let bestRows = 0;
+  const rows = (feed?.rows || []).filter((row) => {
+    if (row.key === 'recent' && hasRecentCard) return false;
+    if (row.type === 'best') return ++bestRows <= MAX_BEST_ROWS;
+    return true;
+  });
+  const queue = rows.map((row) => (
+    <ProductRow
+      key={row.key}
+      title={row.title}
+      subtitle={row.subtitle}
+      href={rowLink(row)}
+      products={row.products}
+      onCardClick={(p, position) => track(row.type, p, position)}
+    />
+  ));
+  if (sponsored.length) {
+    queue.splice(Math.min(1, queue.length), 0, (
+      <ProductRow
+        key="sponsored"
+        title="Sponsored products"
+        sponsored
+        products={sponsored}
+        onCardClick={(p, position) => track('sponsored', p, position, 'sponsored')}
       />
-    );
-  };
+    ));
+  }
+
+  const gridRows = inFours(grid);
+  const locationPrompt = ready && !location && (
+    <LocationPrompt message="Set your delivery location to see what can reach you today, and groceries from stores near you." />
+  );
+  const mosaic = <HomeMosaic mosaic={feed?.mosaic} />;
+  // Large screens: the first cards ride up over the hero's lower part (see BAND in HeroCarousel).
+  const overlap = loading || gridRows.length > 0;
 
   return (
+    <div className="w-full bg-gray-50">
+      <Departments departments={feed?.departments} />
+      <HeroCarousel slides={feed?.hero || []} loading={loading} />
 
-    <main className="flex flex-col min-h-screen bg-white">
+      <div className={`relative z-10 flex w-full flex-col gap-4 px-3 pb-8 sm:gap-5 sm:px-4 lg:px-6 ${overlap ? 'mt-3 lg:-mt-40' : 'mt-3'}`}>
+        {loading && (
+          <>
+            <GridRow loading />
+            <ProductRow title="Loading" loading />
+          </>
+        )}
 
-      {/* Hero Section with slider and ads */}
-      <div className="flex flex-col gap-4 mt-2">
-        <HeroSection />
+        {gridRows.map((cards, i) => (
+          <Fragment key={cards[0].key}>
+            <GridRow cards={cards} onProductOpen={(card, product, position) => track(card.type, product, position, 'home_grid')} />
+            {i === 0 && locationPrompt}
+            {i === 0 && mosaic}
+            {queue[i]}
+          </Fragment>
+        ))}
+        {gridRows.length === 0 && locationPrompt}
+        {gridRows.length === 0 && mosaic}
+        {queue.slice(gridRows.length)}
+
+        {!loading && rows.length === 0 && gridRows.length === 0 && (
+          <div className="rounded-xl border border-gray-200 bg-white px-4 py-12 text-center">
+            <p className="text-base font-semibold text-gray-900">
+              {error ? 'We couldn’t load products right now' : 'No products are listed near you yet'}
+            </p>
+            <p className="mt-1 text-sm text-gray-600">
+              {error ? 'Check your connection and refresh the page.' : 'Try another delivery location, or browse every department.'}
+            </p>
+            <Link href="/categories" className="mt-4 inline-flex h-10 items-center rounded-md bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark">Browse all categories</Link>
+          </div>
+        )}
       </div>
-
-      <div className="container mx-auto px-3">
-        <div className="max-w-6xl mx-auto flex flex-col gap-6 pb-8">
-          {/* Main Product Card Section */}
-          {slot(0)}
-          {/* Festive Categories Section */}
-          <FestiveCategory />
-          {slot(1)}
-
-          {slot(2)}
-          {/* Categories Section */}
-          <CategorySection />
-
-          {slot(3)}
-          {/* Behavior-driven recommendations (Phase 4, M3) — separate from
-              the category-affinity sections above; blends product-level
-              affinity + trending, graduated by confidence tier. */}
-          <RecommendationRail context="home" />
-          <RecentViewProducts />
-        </div>
-      </div>
-
-    </main>
+    </div>
   );
 }

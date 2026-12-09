@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SELLER_PANEL_URL } from '@/app/shared/site';
 
 const Topbar = ({ isScrolled }) => {
   return (
@@ -6,25 +7,16 @@ const Topbar = ({ isScrolled }) => {
     {/* This bar is secondary/promotional content that doesn't fit a small
         viewport without wrapping or overflowing; hide it below sm and keep
         it exactly as-is from sm upward (unchanged desktop/tablet look). */}
-    <div className="container mx-auto hidden sm:flex justify-between items-center px-4">
-      <p className="text-sm">Welcome to GenieZy Online Shopping Store !</p>
+    <div className="w-full hidden sm:flex justify-between items-center px-4 lg:px-6">
+      <p className="text-sm">Welcome to Oykloom: shop from sellers near you</p>
       <div className="flex items-center space-x-6 text-sm">
-        <div className="flex items-center cursor-pointer">
-          <span>English</span>
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-          </svg>
-        </div>
-        <div className="flex items-center cursor-pointer">
-          <span>INR</span>
-          <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-          </svg>
-        </div>
-        <Link href="/track" className="hover:text-gray-300">Track Your Order</Link>
-        <Link href="/" className="whitespace-nowrap flex items-center text-sm font-medium hover:text-red-500 mr-8">
-          <span className="text-sm font-medium">Become a Seller</span>
-        </Link>
+        <Link href="/orders" className="hover:text-gray-300">Track Your Order</Link>
+        <Link href="/help" className="hover:text-gray-300">Help</Link>
+        {SELLER_PANEL_URL && (
+          <a href={SELLER_PANEL_URL} className="whitespace-nowrap flex items-center text-sm font-medium hover:text-gray-300 mr-8">
+            <span className="text-sm font-medium">Become a Seller</span>
+          </a>
+        )}
 
       </div>
     </div>

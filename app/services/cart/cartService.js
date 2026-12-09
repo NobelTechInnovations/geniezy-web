@@ -1,8 +1,9 @@
 import api from '@/app/redux/services/apiService';
-import { addToCart, getCartItems, updateCartItemQuantity, removeFromCart as removeLocalCartItem, clearCart } from '../indexedDB';
+import { addToCart, getCartItems, updateCartItem, updateCartItemQuantity, removeFromCart as removeLocalCartItem, clearCart } from '../indexedDB';
 
 // Simple event to notify components of cart updates
 const CART_UPDATE_EVENT = 'cartUpdate';
+let mergeInFlight = null; // one guest-cart merge at a time
 
 const dispatchCartUpdateEvent = () => {
   if (typeof window !== 'undefined') {
@@ -73,7 +74,8 @@ export const cartService = {
             cartItem.productData.image = productData.selected_combination.images[0].url;
           }
         } else if (productData.type === 'simple') {
-          cartItem.productData.price = productData.price?.$numberDecimal || productData.price;
+          // Listing cards send { selling_price, mrp }: keep the selling price only.
+          cartItem.productData.price = productData.price?.$numberDecimal || productData.price?.selling_price?.$numberDecimal || productData.price?.selling_price || productData.price;
           if (productData.images?.[0]) {
             cartItem.productData.image = productData.images[0];
           }
@@ -216,85 +218,50 @@ export const cartService = {
     }
   },
 
-  // New method to sync local cart with API after login
-  syncCartAfterLogin: async (token) => {
+  /**
+   * The cart a guest filled on this device joins their account cart. Called
+   * when they sign in (before the next page reads the cart) and on later
+   * visits if lines are still left here. The device's lines are cleared only
+   * after the server has them, so nothing is lost if the network drops.
+   */
+  mergeGuestCart: (token) => {
+    if (mergeInFlight) return mergeInFlight;
+    mergeInFlight = (async () => {
+      const items = await getCartItems().catch(() => []);
+      if (!token || !items?.length) return { merged: 0 };
+      const payload = items.map((item) => ({
+        gspin: item.gspin,
+        pid: item.pid,
+        p_sku: item.p_sku,
+        type: item.type,
+        quantity: item.quantity,
+        save_for_later: Boolean(item.saveForLater),
+      }));
+      const res = await api.post('/v1/shop/cart/items-bulk', payload, { headers: { Authorization: `Bearer ${token}` } });
+      if (res.data?.success === false) throw new Error(res.data?.message || 'Could not add your cart');
+      await clearCart();
+      dispatchCartUpdateEvent();
+      return { merged: items.length };
+    })().finally(() => {
+      mergeInFlight = null;
+    });
+    return mergeInFlight;
+  },
+
+  /** "Save for later" (true) or "Move to cart" (false), for guests and signed-in buyers alike. */
+  setSavedForLater: async (id, saved) => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
     try {
-      // Get local cart items
-      const localCartItems = await getCartItems();
-      
-      if (localCartItems && localCartItems.length > 0) {
-        // Prepare items for API
-        const cartPayload = localCartItems.map(item => ({
-          productId: item.gspin,
-          quantity: item.quantity,
-          sku: item.p_sku,
-          type: item.type === 'simple' ? 'simple' : 'variable_combination',
-          ...(item.type === 'variable' && item.productData?.additional && {
-            selected_combination: {
-              variant: item.productData.additional
-            }
-          })
-        }));
-
-        // Send cart to API
-        const response = await api.post('/v1/shop/cart/items', cartPayload, {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        });
-
-        if (response.data?.success) {
-          // Clear local cart after successful sync
-          await clearCart();
-          dispatchCartUpdateEvent();
-          return {
-            success: true,
-            message: 'Cart synced successfully'
-          };
-        }
+      if (token) {
+        const res = await api.post(`/v1/shop/cart/items/${id}/${saved ? 'save' : 'move'}`, {});
+        if (res.data?.success === false) return { success: false, message: res.data.message };
+      } else {
+        await updateCartItem(id, { saveForLater: Boolean(saved) });
       }
-      return {
-        success: true,
-        message: 'No items to sync'
-      };
+      dispatchCartUpdateEvent();
+      return { success: true };
     } catch (error) {
-      console.error('Error syncing cart after login:', error);
-      return {
-        success: false,
-        message: error.response?.data?.message || 'Failed to sync cart'
-      };
+      return { success: false, message: error.response?.data?.message || (saved ? 'Could not save it for later' : 'Could not move it to your cart') };
     }
   },
-
-  
-  adddToBulkCart: async (localCartItems) => {
-      const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
-      if (localCartItems && localCartItems.length > 0) {
-
-        const cartPayload = localCartItems.map(item => ({
-          gspin: item.gspin,
-          pid: item.pid,
-          p_sku: item.p_sku,
-          type: item.type,
-          quantity: item.quantity,
-          ...(item.type === 'variable' && item.productData?.additional && {
-            selected_combination: item.productData.additional
-          })
-        }));
-
-        // Send cart to API with Bearer token
-        const syncResponse = await api.post('/v1/shop/cart/items-bulk', cartPayload, {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        });
-        if (syncResponse.data.success) {
-          await clearCart();
-          console.log('Local cart cleared after successful sync');
-        } else {
-          console.error('Cart sync failed:', syncResponse.data.message);
-        }
-      }
-  },
-
 }; 

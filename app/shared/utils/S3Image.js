@@ -1,166 +1,76 @@
 'use client';
 
-import { useState, useEffect,useCallback } from 'react';
-import { S3Client, GetObjectCommand } from '@aws-sdk/client-s3';
-import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { useState, useEffect } from 'react';
+import { ImageOff } from 'lucide-react';
 
-const S3Image = ({ 
-    src, 
-    alt, 
-    width = '', 
-    height = '', 
-    className = '', 
-    fallbackSrc = 'https://www.svgrepo.com/show/508699/landscape-placeholder.svg',
-    objectFit = 'cover'
+/**
+ * A product photo by its public link. Uploads are stored by the API and come back
+ * as public URLs, so nothing here signs links or needs storage keys.
+ * A missing or broken photo shows fallbackSrc, or a quiet placeholder.
+ */
+const S3Image = ({
+    src: rawSrc,
+    alt,
+    width = '',
+    height = '',
+    className = '',
+    fallbackSrc = null,
+    // How the photo fills its box. "contain" shows all of it; "cover" fills
+    // the box edge to edge (product cards).
+    objectFit = 'contain',
+    imgClassName = '',
   }) => {
-    const [error, setError] = useState(false);
-    const [loading, setLoading] = useState(true);
-    const [signedUrl, setSignedUrl] = useState(null);
-    const [mounted, setMounted] = useState(false);
-
-      // Initialize S3 client
-  const s3Client = new S3Client({
-    region: process.env.NEXT_PUBLIC_AWS_REGION,
-    credentials: {
-      accessKeyId: process.env.NEXT_PUBLIC_AWS_ACCESS_KEY,
-      secretAccessKey: process.env.NEXT_PUBLIC_AWS_SECRET_KEY,
-    },
-  });
-  
-  // Function to get pre-signed URL
-  const getPresignedUrl = useCallback(async (key) => {
-    try {
-      const command = new GetObjectCommand({
-        Bucket: process.env.NEXT_PUBLIC_AWS_S3_BUCKET_NAME,
-        Key: key,
-      });
-      return await getSignedUrl(s3Client, command, { expiresIn: 3600 }); // URL expires in 1 hour
-    } catch (error) {
-      console.error('Error generating pre-signed URL:', error);
-      return null;
-    }
-  }, [s3Client]);
-
-  // Function to extract key from S3 URL
-  const getKeyFromUrl = (url) => {
-    try {
-      const urlObj = new URL(url);
-      return decodeURIComponent(urlObj.pathname.substring(1)); // Remove leading slash and decode
-    } catch (error) {
-      console.error('Error parsing S3 URL:', error);
-      return null;
-    }
-  };
-
-  // Only URLs hosted on our own S3 bucket need a pre-signed URL. Any other
-  // image source (external CDNs, placeholders, third-party product photos)
-  // should be rendered as-is — signing their path as if it were an S3 key
-  // produces a bogus URL that always 403s.
-  const isOwnBucketUrl = (url) => {
-    try {
-      const bucket = process.env.NEXT_PUBLIC_AWS_S3_BUCKET_NAME;
-      const region = process.env.NEXT_PUBLIC_AWS_REGION;
-      const { hostname } = new URL(url);
-      return (
-        hostname === `${bucket}.s3.${region}.amazonaws.com` ||
-        hostname === `${bucket}.s3.amazonaws.com` ||
-        hostname === 's3.amazonaws.com'
-      );
-    } catch {
-      return false;
-    }
-  };
+  // Some callers pass an image record ({ url, is_primary }) instead of a URL;
+  // rendering that as-is requests "/[object Object]".
+  const src = typeof rawSrc === 'string' ? rawSrc.trim() : (rawSrc?.url || rawSrc?.src || rawSrc?.imageUrl || '');
+  const [loadedSrc, setLoadedSrc] = useState(null);
+  const [failedSrc, setFailedSrc] = useState(null);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
     setMounted(true);
   }, []);
 
-  useEffect(() => {
-    const generateSignedUrl = async () => {
-      try {
-        if (!src) {
-          setError(true);
-          setLoading(false);
-          return;
-        }
+  const failed = !src || failedSrc === src;
+  const loading = !failed && loadedSrc !== src;
+  const pulse = <div className="absolute inset-0 bg-gray-100 animate-pulse motion-reduce:animate-none" aria-hidden="true" />;
 
-        // Non-S3 URLs (placeholders, external CDNs) — use directly, no signing needed.
-        if (!isOwnBucketUrl(src)) {
-          setSignedUrl(src);
-          setLoading(false);
-          return;
-        }
-
-        const key = getKeyFromUrl(src);
-        if (!key) {
-          setError(true);
-          setLoading(false);
-          return;
-        }
-
-        const signedUrl = await getPresignedUrl(key);
-        if (signedUrl) {
-          setSignedUrl(signedUrl);
-        } else {
-          setError(true);
-        }
-      } catch (err) {
-        console.error('Error generating signed URL:', err);
-        setError(true);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (mounted) {
-      generateSignedUrl();
-    }
-  }, [src, mounted]);
-
-  const handleError = () => {
-    setError(true);
-    setLoading(false);
-  };
-
-  const handleLoad = () => {
-    setLoading(false);
-  };
-
+  // While the photo loads: a quiet grey box the size of the photo, no spinner.
   if (!mounted) {
     return (
       <div className={`relative ${className}`} style={{ width, height }}>
-        <div className="absolute inset-0 flex items-center justify-center bg-gray-100">
-          <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-        </div>
+        {pulse}
       </div>
     );
   }
 
   return (
     <div className={`relative ${className}`}>
-      {loading && (
-        <div className="absolute inset-0 flex items-center justify-center bg-gray-100">
-          <div className="w-6 h-6 border-2 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
+      {loading && pulse}
+      {/* No picture, or it failed to load: a quiet placeholder, never an empty box. */}
+      {failed && !fallbackSrc && (
+        <div className="absolute inset-0 flex items-center justify-center bg-gray-50 text-gray-300">
+          <ImageOff className="h-8 w-8" aria-hidden="true" />
         </div>
       )}
-      {signedUrl && (
+      {(!failed || fallbackSrc) && (
         <img
-          src={error ? fallbackSrc : signedUrl}
-          alt={alt || 'Product image'}
+          src={failed ? fallbackSrc : src}
+          alt={alt ?? 'Product image'}
           width={width}
           height={height}
-          className={`${loading ? 'opacity-0' : 'opacity-100'} transition-opacity duration-200`}
-          style={{ 
-            objectFit: 'contain',
+          className={`${loading ? 'opacity-0' : 'opacity-100'} transition-opacity duration-200 ${imgClassName}`}
+          style={{
+            objectFit,
             width: '100%',
             height: '100%'
           }}
-          onError={handleError}
-          onLoad={handleLoad}
+          onError={() => setFailedSrc(src)}
+          onLoad={() => setLoadedSrc(src)}
         />
       )}
     </div>
   );
 };
 
-export default S3Image; 
+export default S3Image;

@@ -134,48 +134,29 @@ export const getCartItems = async () => {
   }
 };
 
-export const updateCartItemQuantity = async (id, quantity) => {
-  try {
-    const db = await openDB();
-    return new Promise((resolve, reject) => {
-      const transaction = db.transaction(['cart'], 'readwrite');
-      const store = transaction.objectStore('cart');
-      
-      const getRequest = store.get(id);
-      
-      getRequest.onsuccess = () => {
-        const itemRecord = getRequest.result;
-        if (itemRecord) {
-          // Decrypt item
-          const item = decryptData(itemRecord.encryptedData);
-
-          item.quantity = quantity;
-          item.timestamp = new Date().toISOString();
-          
-          // Encrypt updated item
-          const updatedEncryptedData = encryptData(item);
-
-          const updateRequest = store.put({ id: itemRecord.id, encryptedData: updatedEncryptedData });
-          updateRequest.onsuccess = () => resolve(item); // Resolve with decrypted data
-          updateRequest.onerror = (event) => {
-            console.error('Error updating cart item quantity:', event.target.error);
-            reject(event.target.error);
-          };
-        } else {
-          reject(new Error('Item not found'));
-        }
-      };
-      
-      getRequest.onerror = (event) => {
-        console.error('Error getting cart item:', event.target.error);
-        reject(event.target.error);
-      };
-    });
-  } catch (error) {
-    console.error('Error in updateCartItemQuantity:', error);
-    throw error;
-  }
+/** Change fields of one guest cart line (quantity, saveForLater). */
+export const updateCartItem = async (id, patch) => {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(['cart'], 'readwrite');
+    const store = transaction.objectStore('cart');
+    const getRequest = store.get(id);
+    getRequest.onsuccess = () => {
+      const itemRecord = getRequest.result;
+      if (!itemRecord) {
+        reject(new Error('Item not found'));
+        return;
+      }
+      const item = { ...decryptData(itemRecord.encryptedData), ...patch, timestamp: new Date().toISOString() };
+      const updateRequest = store.put({ id: itemRecord.id, encryptedData: encryptData(item) });
+      updateRequest.onsuccess = () => resolve(item);
+      updateRequest.onerror = (event) => reject(event.target.error);
+    };
+    getRequest.onerror = (event) => reject(event.target.error);
+  });
 };
+
+export const updateCartItemQuantity = (id, quantity) => updateCartItem(id, { quantity });
 
 export const removeFromCart = async (id) => {
   try {

@@ -1,15 +1,6 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
-
+// No aisle picked: groceries are the main same-day aisle.
 export default function DeliveryNowPage() {
-  const router = useRouter();
-
-  useEffect(() => {
-    // Redirect to food category by default
-    router.push('/delivery-now/food');
-  }, [router]);
-
-  return null;
-} 
+  redirect('/delivery-now/grocery-fresh');
+}

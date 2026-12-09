@@ -47,3 +47,79 @@ body {
   opacity: 0.1;
   background-color: rgba(0, 0, 0, 0.5);
 }
+/* ── Scroll areas without the default scrollbar ─────────────────────────
+   The bar stays invisible; on hover a slim brand-tinted thumb shows where
+   you are. Pair with .scroll-fade (ScrollArea sets data-fade) so a list
+   that continues fades out at its edge instead. */
+.scroll-premium {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color 0.2s;
+}
+.scroll-premium:hover,
+.scroll-premium:focus-within {
+  scrollbar-color: rgb(0 75 173 / 0.28) transparent;
+}
+.scroll-premium::-webkit-scrollbar { width: 6px; height: 6px; }
+.scroll-premium::-webkit-scrollbar-track { background: transparent; }
+.scroll-premium::-webkit-scrollbar-thumb { background: transparent; border-radius: 9999px; }
+.scroll-premium:hover::-webkit-scrollbar-thumb { background: rgb(0 75 173 / 0.28); }
+
+.scroll-fade[data-fade="top"] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 32px);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 32px);
+}
+.scroll-fade[data-fade="bottom"] {
+  -webkit-mask-image: linear-gradient(to top, transparent 0, #000 32px);
+  mask-image: linear-gradient(to top, transparent 0, #000 32px);
+}
+.scroll-fade[data-fade="both"] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 32px, #000 calc(100% - 32px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 32px, #000 calc(100% - 32px), transparent 100%);
+}
+
+/* ── Brand checkboxes and radios ────────────────────────────────────────
+   Still native inputs (keyboard, screen readers and forms work as before),
+   drawn in the brand colour instead of the browser's default look. */
+.check-premium,
+.radio-premium {
+  -webkit-appearance: none;
+  appearance: none;
+  flex-shrink: 0;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  border: 1.5px solid #b9c0cc;
+  background: #fff center / 0.8rem no-repeat;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.check-premium { border-radius: 0.3125rem; }
+.radio-premium { border-radius: 9999px; }
+.check-premium:hover,
+.radio-premium:hover { border-color: var(--color-brand); }
+.check-premium:checked {
+  border-color: var(--color-brand);
+  background-color: var(--color-brand);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+}
+.radio-premium:checked {
+  border-color: var(--color-brand);
+  background-color: var(--color-brand);
+  box-shadow: inset 0 0 0 3.5px #fff;
+}
+.check-premium:focus-visible,
+.radio-premium:focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
+
+/* Grocery pages: the cart bar sits just above the phone tab bar, so the
+   back-to-top button moves up over it while the bar is showing. */
+@media (max-width: 47.99rem) {
+  body:has([data-cart-bar]) [data-back-to-top] {
+    bottom: calc(8.5rem + env(safe-area-inset-bottom));
+  }
+}

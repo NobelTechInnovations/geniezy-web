@@ -27,7 +27,9 @@ const LocationGateProvider = ({ children }) => {
     <>
       {children}
       {needsLocation && (
-        <LocationGateModal onResolved={() => setNeedsLocation(false)} />
+        // The page underneath loaded its products before we knew where the
+        // buyer is; reload so every list is filtered for the new location.
+        <LocationGateModal onResolved={() => { setNeedsLocation(false); window.location.reload(); }} />
       )}
     </>
   );

@@ -1,171 +1,156 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
-import algoliasearch from 'algoliasearch/lite';
-import {
-  InstantSearch,
-  useSearchBox,
-  useHits,
-  Configure,
-} from 'react-instantsearch-hooks-web';
-import { FiSearch } from 'react-icons/fi';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { slugify } from '@/app/shared/utils/titleFormat';
-import { eventApi } from '../redux/services/apiService';
-import { getAnonymousId } from '../services/browsingHistory/anonymousId';
+import { FiSearch } from 'react-icons/fi';
+import { searchApi } from '../redux/services/apiService';
+import { getProductRoute } from '../shared/utils/getProductRoute';
+import { getLocationFromLocalStorage } from './common/LocationDropdown';
 
-const baseSearchClient = algoliasearch(process.env.NEXT_PUBLIC_ALGOLIA_APP_ID, process.env.NEXT_PUBLIC_ALGOLIA_API_KEY);
+const MIN_CHARS = 2;
 
-// Wrap the client so an unreachable/misconfigured Algolia index degrades to
-// "no results" instead of an uncaught promise rejection crashing the page.
-const searchClient = {
-  ...baseSearchClient,
-  search(requests) {
-    return baseSearchClient.search(requests).catch(() => ({
-      results: requests.map(() => ({
-        hits: [],
-        nbHits: 0,
-        page: 0,
-        nbPages: 0,
-        hitsPerPage: 0,
-        exhaustiveNbHits: true,
-        query: '',
-        params: '',
-      })),
-    }));
-  },
-};
-
-function CustomSearchBox({ onFocus, setInputValue, onSubmitSearch }) {
-  const { query, refine } = useSearchBox();
-  const [input, setInput] = useState(query);
-  const isFirstRender = useRef(true);
-  const trackTimeoutRef = useRef(null);
-
-  useEffect(() => {
-    // Skip the initial mount so we don't fire an empty search on every page load.
-    if (isFirstRender.current) {
-      isFirstRender.current = false;
-      return;
-    }
-    refine(input);
-    setInputValue(input);
-
-    // Debounced server-side tracking — fires once the user pauses typing
-    // (not per keystroke) so the home feed's personalization signal isn't
-    // flooded with partial queries like "s", "sh", "sho".
-    if (trackTimeoutRef.current) clearTimeout(trackTimeoutRef.current);
-    const trimmed = input.trim();
-    if (trimmed.length >= 2) {
-      trackTimeoutRef.current = setTimeout(() => {
-        eventApi.track({
-          eventType: 'search',
-          searchQuery: trimmed,
-          anonId: getAnonymousId(),
-        });
-      }, 600);
-    }
-
-    return () => {
-      if (trackTimeoutRef.current) clearTimeout(trackTimeoutRef.current);
-    };
-  }, [input]);
-
-
-
-
-  return (
-    <div className="relative ">
-      <input
-        type="text"
-        placeholder="I'm shopping for... Tshirts, Washing Machines, or Daily Essentials"
-        value={input}
-        onFocus={onFocus}
-        onChange={(e) => setInput(e.target.value)}
-        onKeyDown={(e) => {
-          // Enter submits a full, tracked search (backend-owned results
-          // page) — distinct from the live Algolia dropdown above, which
-          // stays exactly as-is for as-you-type suggestions.
-          if (e.key === 'Enter' && input.trim().length > 0) {
-            onSubmitSearch?.(input.trim());
-          }
-        }}
-        className="w-full h-10 px-2 pr-10 border rounded-md border-gray-300 text-sm text-black focus:outline-none"
-      />
-
-      <button
-        type="button"
-        aria-label="Search"
-        onClick={() => input.trim().length > 0 && onSubmitSearch?.(input.trim())}
-        className="absolute right-3 top-1/2 transform -translate-y-1/2"
-      >
-        <FiSearch className="text-gray-500 w-5 h-5" />
-      </button>
-    </div>
-  );
-}
-
-function CustomHits({ onSelect }) {
-  const { hits } = useHits();
-
-  if (hits.length === 0) return null;
-
-  return (
-    <ul className="absolute top-11 left-0 w-full bg-white shadow-lg border rounded-md z-50 max-h-64 overflow-y-auto">
-      {hits.map((hit) => (
-        <li
-          key={hit.objectID}
-          className="px-4 py-2 hover:bg-gray-100 text-sm cursor-pointer"
-          onClick={onSelect}
-        >
-          <Link
-            href={`/gspin/${hit.product_id}/${slugify(hit.name)}?pid=${hit.objectID}&p_sku=${hit.sku}&type=${hit.type}`}
-          >
-            {hit.name}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
+/**
+ * Header search box. While typing it suggests products from Oykloom's own
+ * catalog (GET /catalog/suggest: title matches, same-day products first).
+ * Enter or the search button opens the full, tracked results page.
+ * (It used to call Algolia, whose app no longer exists.)
+ */
 export default function Search() {
-  const [showDropdown, setShowDropdown] = useState(false);
-  const [inputValue, setInputValue] = useState('');
-  const containerRef = useRef(null);
   const router = useRouter();
+  const [input, setInput] = useState('');
+  const [suggestions, setSuggestions] = useState([]);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const containerRef = useRef(null);
+  const latest = useRef(0);
 
-  // Close dropdown on outside click
+  // Close the list on a click outside.
   useEffect(() => {
-    function handleClickOutside(e) {
-      if (containerRef.current && !containerRef.current.contains(e.target)) {
-        setShowDropdown(false);
-      }
-    }
-
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    const onDown = (e) => {
+      if (containerRef.current && !containerRef.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
   }, []);
 
-  const shouldShowDropdown = showDropdown && inputValue.trim() !== '';
+  // Suggestions once typing pauses; only the latest request may update the list.
+  useEffect(() => {
+    const q = input.trim();
+    if (q.length < MIN_CHARS) {
+      setSuggestions([]);
+      return undefined;
+    }
+    const id = ++latest.current;
+    const timer = setTimeout(async () => {
+      try {
+        const loc = getLocationFromLocalStorage();
+        const res = await searchApi.suggest({ q, lat: loc?.latitude, lng: loc?.longitude });
+        if (id === latest.current) {
+          setSuggestions(res?.data?.suggestions || []);
+          setActive(-1);
+        }
+      } catch {
+        if (id === latest.current) setSuggestions([]);
+      }
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [input]);
+
+  const searchFor = (text) => {
+    const q = text.trim();
+    if (!q) return;
+    setOpen(false);
+    router.push(`/search?q=${encodeURIComponent(q)}`);
+  };
+
+  const showList = open && input.trim().length >= MIN_CHARS && suggestions.length > 0;
+
+  const onKeyDown = (e) => {
+    if (e.key === 'Escape') {
+      setOpen(false);
+      return;
+    }
+    if (!showList) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      setActive((i) => (i + 1) % suggestions.length);
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      setActive((i) => (i <= 0 ? suggestions.length - 1 : i - 1));
+    } else if (e.key === 'Enter' && active >= 0) {
+      e.preventDefault();
+      setOpen(false);
+      router.push(getProductRoute(suggestions[active]));
+    }
+  };
 
   return (
-    <div ref={containerRef} className="relative w-full md:w-3xl mx-auto">
-      <InstantSearch searchClient={searchClient} indexName="products">
-        <Configure hitsPerPage={8} />
-        <CustomSearchBox
-          onFocus={() => setShowDropdown(true)}
-          setInputValue={setInputValue}
-          onSubmitSearch={(q) => {
-            setShowDropdown(false);
-            router.push(`/search?q=${encodeURIComponent(q)}`);
+    <div ref={containerRef} className="relative w-full max-w-3xl mx-auto">
+      <form
+        role="search"
+        className="relative"
+        onSubmit={(e) => {
+          e.preventDefault();
+          searchFor(input);
+        }}
+      >
+        <input
+          type="text"
+          placeholder="I'm shopping for... Tshirts, Washing Machines, or Daily Essentials"
+          aria-label="Search products"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={showList}
+          aria-controls="search-suggestions"
+          aria-activedescendant={showList && active >= 0 ? `search-suggestion-${active}` : undefined}
+          autoComplete="off"
+          value={input}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => {
+            setInput(e.target.value);
+            setOpen(true);
           }}
+          onKeyDown={onKeyDown}
+          className="w-full h-10 px-2 pr-10 border rounded-md border-gray-300 text-sm text-black focus:outline-none"
         />
-        {shouldShowDropdown && <CustomHits onSelect={() => setShowDropdown(false)} />}
-      </InstantSearch>
+        <button type="submit" aria-label="Search" className="absolute right-3 top-1/2 transform -translate-y-1/2">
+          <FiSearch className="text-gray-500 w-5 h-5" />
+        </button>
+      </form>
+
+      {showList && (
+        <ul
+          id="search-suggestions"
+          role="listbox"
+          className="absolute top-11 left-0 w-full bg-white shadow-lg border rounded-md z-50 max-h-72 scroll-premium"
+        >
+          {suggestions.map((s, i) => (
+            <li key={`${s.product_id}-${s.sku || ''}`} id={`search-suggestion-${i}`} role="option" aria-selected={i === active}>
+              <Link
+                href={getProductRoute(s)}
+                onClick={() => setOpen(false)}
+                onMouseEnter={() => setActive(i)}
+                className={`flex items-center justify-between gap-3 px-4 py-2 text-sm text-gray-800 ${i === active ? 'bg-gray-100' : ''}`}
+              >
+                <span className="truncate">{s.title}</span>
+                {s.delivery_type === 'same_day' && (
+                  <span className="shrink-0 text-[10px] font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">Same-day</span>
+                )}
+              </Link>
+            </li>
+          ))}
+          <li role="presentation" className="border-t border-gray-100">
+            <button
+              type="button"
+              onClick={() => searchFor(input)}
+              className="w-full text-left px-4 py-2 text-sm font-medium text-brand hover:bg-gray-50"
+            >
+              See all results for “{input.trim()}”
+            </button>
+          </li>
+        </ul>
+      )}
     </div>
   );
 }
-
-

@@ -1,286 +1,308 @@
 "use client";
 
 import { formatIndianPrice } from "../shared/utils/priceFormat";
-import { useContext, useState, useMemo } from "react";
+import { useContext, useState, useMemo, useEffect } from "react";
 import S3Image from "../shared/utils/S3Image";
-import { CheckoutContext } from "./layout";
+import { CheckoutContext } from "./CheckoutShell";
 import { useRouter } from 'next/navigation';
 import { OrderService } from "../services/cart/orderPlaceService";
+import AddressForm from "./AddressForm";
+import Link from "next/link";
+import Dialog from "../components/ui/Dialog";
+
+const PAYMENT_PROBLEM = {
+  failed: 'Your payment didn’t go through. Nothing was charged for this order, and your cart is still here — try again.',
+  pending: 'Your bank hasn’t confirmed the payment yet. We’ll place the order as soon as it does; check My orders in a few minutes.',
+  amount_mismatch: 'The payment amount didn’t match your order, so it wasn’t placed. Any money taken will be refunded.',
+};
+
+const addressLine = (a) => [a.address, a.landmark, a.city, a.state, a.pincode].filter(Boolean).join(', ');
 
 export default function CheckoutPage() {
-  const { checkoutData, addressData } = useContext(CheckoutContext);
-  const [showAddressModal, setShowAddressModal] = useState(false);
+  const { checkoutData, addressData, setAddressData } = useContext(CheckoutContext);
+  const addresses = addressData?.addresses || [];
   const [selectedAddress, setSelectedAddress] = useState(
-    addressData?.addresses?.find(addr => addr.isDefault) || addressData?.addresses?.[0]
+    addresses.find((addr) => addr.isDefault) || addresses[0] || null
   );
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState({ type: 'phonepe' }); // default PhonePe
+  const [showAddressList, setShowAddressList] = useState(false);
+  const [addingAddress, setAddingAddress] = useState(addresses.length === 0);
   const [placingOrder, setPlacingOrder] = useState(false);
+  const [error, setError] = useState('');
+  const [methods, setMethods] = useState({ cod: true, payu: false });
+  const [payMethod, setPayMethod] = useState('cod');
   const router = useRouter();
 
-  const handleAddressSelect = (address) => {
-    setSelectedAddress(address);
-    setShowAddressModal(false);
-  };
+  useEffect(() => {
+    OrderService.paymentMethods().then((m) => {
+      setMethods(m);
+      if (m.payu) setPayMethod('payu');
+    });
+    // Back from PayU without a successful payment.
+    const problem = new URLSearchParams(window.location.search).get('payment');
+    if (problem) setError(PAYMENT_PROBLEM[problem] || PAYMENT_PROBLEM.failed);
+  }, []);
 
   // Normalize checkout data shape to support both older and newer payloads
   const normalized = useMemo(() => {
-    // if checkoutData already in new shape: { cart: { ... }, items: [...] }
     if (!checkoutData) return { cart: null, items: [] };
-
-    // support different wrappers: checkoutData.data or direct checkoutData
     const data = checkoutData.data ? checkoutData.data : checkoutData;
-
     const cart = data.cart ?? data.cartDetails ?? null;
     const items = Array.isArray(data.items) ? data.items :
                   Array.isArray(data.cartItems) ? data.cartItems : [];
-
     return { cart, items };
   }, [checkoutData]);
 
-  // Step 1: Initiate PhonePe Payment
-  const initiatePayment = async () => {
-    try {
-      const payload = {
-        redirectUrl: `${window.location.origin}/checkout`, // Your callback URL
-      };
-      setPlacingOrder(true);
-      const paymentInitResponse = await OrderService.paymentInit(payload);
-
-      if (paymentInitResponse.success && paymentInitResponse.redirectUrl) {
-        // redirect to PhonePe
-        window.location.href = paymentInitResponse.redirectUrl;
-        return true;
-      } else {
-        console.warn("Payment initiation failed", paymentInitResponse);
-        return false;
-      }
-    } catch (err) {
-      console.error("Payment initiation error:", err);
-      return false;
-    } finally {
-      // Note: if redirect happens, this code will not run; else stop spinner after a small delay
-      if (!window.location.href.includes('phonepe')) {
-        setPlacingOrder(false);
-      }
-    }
+  const handleAddressSaved = (saved) => {
+    const list = saved.isDefault ? addresses.map((a) => ({ ...a, isDefault: false })) : addresses;
+    setAddressData({ ...addressData, addresses: [...list, saved] });
+    setSelectedAddress(saved);
+    setAddingAddress(false);
+    setShowAddressList(false);
   };
 
-  // Final place order handler (will call phonepe or fallback to orderPlace)
   const handlePlaceOrder = async () => {
+    setError('');
     if (!selectedAddress) {
-      alert('Please select a delivery address');
+      setError('Add a delivery address first.');
       return;
     }
-
-    // Use PhonePe flow
     setPlacingOrder(true);
-    const initiated = await initiatePayment();
-    if (initiated) return; // redirected away
-
-    // If payment initiation didn't redirect, fall back to orderPlace (optional)
     try {
-      const response = await OrderService.orderPlace(selectedAddress);
-
-      //todo implimmet here after paymennt
-
-      if (response?.success) {
-        router.push('/order-success');
-      } else {
-        console.log(response?.message || 'Order placement failed');
-        alert("Something went wrong while placing the order");
+      const placed = await OrderService.orderPlace({ address: selectedAddress, payment_method: payMethod });
+      if (payMethod === 'payu') {
+        // The orders wait for payment; sellers get them once PayU confirms it.
+        const pay = await OrderService.payuStart(placed?.data?.order_group_id);
+        OrderService.goToGateway(pay);
+        return;
       }
-    } catch (error) {
-      console.error("Order error:", error);
-      alert("Something went wrong while placing the order");
-    } finally {
+      window.dispatchEvent(new Event('cartUpdate'));
+      router.push('/order-success');
+    } catch (err) {
+      setError(err.message || 'We couldn’t place your order. Please try again.');
       setPlacingOrder(false);
     }
   };
 
-  // UI helpers
   const items = normalized.items || [];
   const cart = normalized.cart || {};
+  const subtotal = Number(cart.cart_subtotal ?? cart.subtotal ?? 0);
+  const platformFee = Number(cart.platform_fee_amount || 0);
+  const handlingFee = Number(cart.handling_fee_amount || 0);
+  const deliveryFee = Number(cart.delivery_fee_amount || 0);
+  const discount = Number(cart.cart_discount || 0);
+  const total = Number(cart.cart_final_amount ?? subtotal) + platformFee + handlingFee + deliveryFee;
+  const itemCount = cart.total_items ?? cart.totalItems ?? items.length;
 
   return (
     <>
-      <div className="flex-grow-2 w-4/5">
-        {/* Section: Delivering to... */}
-        <div className="mb-5 pb-4 border-b bg-white p-4 border border-gray-200">
-          <h3 className="mb-2 text-lg font-bold">
-            Delivering to {addressData?.name},{" "}
-            <span className="text-gray-500 text-sm">{addressData?.phone}</span>
-          </h3>
-          {selectedAddress && (
-            <p className="text-sm text-gray-600 mb-1">
-              {selectedAddress.address}, {selectedAddress.city}, {selectedAddress.state}, {selectedAddress.pincode}, {selectedAddress.country}
-            </p>
-          )}
-          <button
-            onClick={() => setShowAddressModal(true)}
-            className="text-sm text-blue-700 hover:underline"
-          >
-            Change Delivery Address
-          </button>
-        </div>
-
-        {/* Address Selection Modal */}
-        {showAddressModal && (
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-            <div className="bg-white p-6 rounded-lg w-1/3 max-h-[80vh] overflow-y-auto">
-              <h3 className="text-lg font-bold mb-4">Select Delivery Address</h3>
-              <div className="space-y-4">
-                {addressData?.addresses?.map((address) => (
-                  <div
-                    key={address._id}
-                    className={`py-2 px-4 border rounded-lg cursor-pointer hover:border-blue-500 ${
-                      selectedAddress?._id === address._id ? 'border-blue-500 bg-blue-50' : 'border-gray-200'
-                    }`}
-                    onClick={() => handleAddressSelect(address)}
-                  >
-                    <p style={{fontSize: '10px'}} className="bg-gray-100 border border-gray-200 inline-block text-dark px-2 py-0.5 rounded-md mb-2">
-                      {address.addressType}
-                    </p>
-                    <p className="text-xs text-gray-600">
-                      {address.address}, {address.city}, {address.state}, {address.pincode}, {address.country}
-                    </p>
-                  </div>
-                ))}
-              </div>
-              <div className="mt-4 flex justify-end">
-                <button
-                  onClick={() => setShowAddressModal(false)}
-                  className="px-2 border border-gray-300 py-1 bg-gray-200 rounded-lg hover:bg-gray-300 text-xs"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>
+      <div className="w-full lg:flex-1 min-w-0">
+        {error && (
+          <div role="alert" className="mb-4 border-l-4 border-red-600 bg-white px-4 py-3 text-sm text-red-800">{error}</div>
         )}
 
-        {/* Section: Payment method (simplified) */}
-        <div className="mb-5 border-b bg-white p-4 border border-gray-200">
-          <h3 className="mb-4 text-lg font-bold">Payment method</h3>
-          <div className="flex items-center p-2 border border-gray-300 rounded bg-blue-50">
-            <input
-              type="radio"
-              id="phonepe"
-              name="paymentMethod"
-              checked
-              readOnly
-              className="mr-2"
-            />
-            <label htmlFor="phonepe" className="text-sm font-semibold">
-              Pay with PhonePe PG
-            </label>
-            <img
-              src="https://download.logo.wine/logo/PhonePe/PhonePe-Logo.wine.png"
-              alt="PhonePe"
-              className="h-12 ml-2"
-            />
+        {/* 1. Delivery address */}
+        <section className="mb-4 bg-white px-5 py-4">
+          <div className="flex items-center justify-between gap-3 mb-2">
+            <h2 className="text-lg font-bold">1. Delivery address</h2>
+            {!addingAddress && addresses.length > 0 && (
+              <div className="flex gap-3 text-sm">
+                {addresses.length > 1 && (
+                  <button type="button" onClick={() => setShowAddressList(true)} className="text-blue-700 hover:underline">Change</button>
+                )}
+                <button type="button" onClick={() => setAddingAddress(true)} className="text-blue-700 hover:underline">Add new</button>
+              </div>
+            )}
           </div>
-        </div>
 
-        {/* Section: Arriving... (Product Review) */}
-        <div className="mb-5 border-b bg-white p-4 border border-gray-200">
-          <h3 className="mb-4 text-lg font-bold">Arriving Today</h3>
+          {addingAddress ? (
+            <>
+              {addresses.length === 0 && <p className="text-sm text-gray-500 mb-3">Where should we deliver your order?</p>}
+              <AddressForm
+                onSaved={handleAddressSaved}
+                onCancel={addresses.length > 0 ? () => setAddingAddress(false) : null}
+                makeDefault={addresses.length === 0}
+              />
+            </>
+          ) : selectedAddress ? (
+            <div className="text-sm text-gray-700">
+              <p className="font-medium">
+                {addressData?.name || 'Deliver here'}
+                {addressData?.phone && <span className="text-gray-500 font-normal">, {addressData.phone}</span>}
+                <span className="ml-2 align-middle bg-gray-100 text-[12px] px-2 py-0.5 rounded">{(selectedAddress.addressType || 'home').replace(/^./, (c) => c.toUpperCase())}</span>
+              </p>
+              <p className="text-gray-600 mt-1">{addressLine(selectedAddress)}</p>
+            </div>
+          ) : null}
+        </section>
+
+        {/* Choose between saved addresses */}
+        {showAddressList && (
+          <Dialog
+            open
+            title="Choose a delivery address"
+            onClose={() => setShowAddressList(false)}
+            footer={(
+              <button type="button" onClick={() => { setShowAddressList(false); setAddingAddress(true); }} className="min-h-11 rounded-full border border-gray-300 px-5 text-sm font-semibold text-gray-700 hover:bg-gray-50">
+                Add a new address
+              </button>
+            )}
+          >
+            <div className="space-y-3" role="radiogroup" aria-label="Saved addresses">
+              {addresses.map((address) => {
+                const chosen = selectedAddress?._id === address._id;
+                return (
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={chosen}
+                    key={address._id}
+                    className={`w-full text-left py-3 px-4 border rounded-lg hover:border-brand ${chosen ? 'border-brand bg-blue-50' : 'border-gray-200'}`}
+                    onClick={() => { setSelectedAddress(address); setShowAddressList(false); }}
+                  >
+                    <span className="bg-gray-100 inline-block text-[12px] px-2 py-0.5 rounded mb-1">
+                      {(address.addressType || 'home').replace(/^./, (c) => c.toUpperCase())}{address.isDefault ? ' (default)' : ''}
+                    </span>
+                    <span className="block text-sm text-gray-700">{addressLine(address)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </Dialog>
+        )}
+
+        {/* 2. Payment */}
+        <section className="mb-4 bg-white px-5 py-4">
+          <h2 className="mb-3 text-lg font-bold">2. Payment</h2>
+          <div className="space-y-2">
+            {methods.payu && (
+              <label className={`flex items-start gap-3 p-3 border rounded-lg cursor-pointer ${payMethod === 'payu' ? 'border-brand bg-blue-50' : 'border-gray-200'}`}>
+                <input type="radio" name="paymentMethod" value="payu" checked={payMethod === 'payu'} onChange={() => setPayMethod('payu')} className="mt-1 h-4 w-4 accent-[var(--color-brand)]" />
+                <span>
+                  <span className="block text-sm font-semibold">Pay online{methods.payu_test_mode ? ' (test mode)' : ''}</span>
+                  <span className="block text-xs text-gray-600">UPI, cards or net banking on PayU&apos;s secure page. Shops get your order once the payment is confirmed.</span>
+                </span>
+              </label>
+            )}
+            <label className={`flex items-start gap-3 p-3 border rounded-lg cursor-pointer ${payMethod === 'cod' ? 'border-brand bg-blue-50' : 'border-gray-200'}`}>
+              <input type="radio" name="paymentMethod" value="cod" checked={payMethod === 'cod'} onChange={() => setPayMethod('cod')} className="mt-1 h-4 w-4 accent-[var(--color-brand)]" />
+              <span>
+                <span className="block text-sm font-semibold">Cash on delivery</span>
+                <span className="block text-xs text-gray-600">Pay {formatIndianPrice(total)} when your order arrives.</span>
+              </span>
+            </label>
+          </div>
+        </section>
+
+        {/* 3. Items */}
+        <section className="mb-4 bg-white px-5 py-4">
+          <h2 className="mb-1 text-lg font-bold">3. Review items</h2>
+          <p className="text-xs text-gray-500 mb-4">
+            Items from shops that deliver to your address arrive the same day; the rest come by standard delivery.
+            Your order confirmation shows which is which.
+          </p>
 
           {items.length === 0 && (
             <div className="text-sm text-gray-600">No items in the cart</div>
           )}
 
           {items.map((item, index) => {
-            // item shape from your payload:
-            // {
-            //   quantity, price, total, type, sku, additional, productDetails: { title, thumbnail, seller, ... }
-            // }
             const product = item.productDetails || {};
             const thumbnail = product.thumbnail || product.image || product.images?.[0] || '';
             const title = product.title || product.product_name || product.name || 'Product';
+            const seller = product?.seller?.business_name || product?.seller?.businessName;
 
             return (
-              <div key={index} className="flex gap-2 mb-4 items-start">
-                {/* Product Image */}
-                <div className="w-20 flex-shrink-0">
-                  <S3Image src={thumbnail} alt={title} className="w-full h-auto object-contain" />
+              <div key={`${product.gspin || index}-${item.sku || ''}`} className="flex gap-4 items-start border-t border-gray-200 py-3 first-of-type:border-t-0">
+                <div className="h-20 w-20 flex-shrink-0 overflow-hidden bg-gray-100">
+                  <S3Image src={thumbnail} alt="" className="h-full w-full" objectFit="cover" imgClassName="mix-blend-multiply" />
                 </div>
-
-                {/* Product Details */}
-                <div className="flex-1 bg-gray-50 rounded p-2">
-                  <h4 className="text-sm font-semibold mb-1">{title}</h4>
-                  <p className="text-sm mb-1">{formatIndianPrice(item.price ?? product.price ?? 0)}</p>
-                  <p className="text-xs text-gray-600 mb-1">Qty: {item.quantity ?? 1}</p>
-                  <p className="text-xs text-gray-600 mb-1">Ships via snapzo partners</p>
-                  <p className="text-xs text-gray-600 mb-3">
-                    Sold by <a href="#" className="text-blue-700 hover:underline">{product?.seller?.business_name || product?.seller?.businessName || 'Seller'}</a>
-                  </p>
+                <div className="flex-1 min-w-0">
+                  <h3 className="text-[15px] text-gray-900 line-clamp-2">{title}</h3>
+                  <p className="text-[13px] text-gray-700 mt-1">{formatIndianPrice(item.price ?? product.price ?? 0)} × {item.quantity ?? 1}</p>
+                  {seller && <p className="text-[12px] text-gray-600 mt-0.5">Sold by {seller}</p>}
                 </div>
-
-                {/* Item total */}
-                <div className="w-32 text-right">
-                  <div className="text-sm font-semibold">{formatIndianPrice(item.total ?? (item.price * (item.quantity ?? 1)))}</div>
+                <div className="w-24 sm:w-28 text-right">
+                  <div className="text-[15px] font-bold text-gray-900">{formatIndianPrice(item.total ?? (item.price * (item.quantity ?? 1)))}</div>
                 </div>
               </div>
             );
           })}
-        </div>
-
-        {/* Place your order button section - removed old commented block */}
+        </section>
       </div>
 
-      {/* Order Summary Sidebar */}
-      <div className="w-1/3 border border-gray-200 p-4 bg-gray-50 sticky top-4">
+      {/* Order summary */}
+      <aside className="w-full lg:w-80 shrink-0 bg-white p-5 lg:sticky lg:top-4">
         <button
-          className={`w-full py-1 bg-[#004bad] text-white border rounded-full font-semibold text-base cursor-pointer hover:bg-[#003a8c] shadow flex items-center justify-center ${placingOrder ? 'opacity-70 cursor-wait' : ''}`}
+          type="button"
+          className={`w-full min-h-12 py-2 bg-brand text-white rounded-full font-semibold text-base hover:bg-brand-dark flex items-center justify-center disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand ${placingOrder ? 'cursor-wait' : ''}`}
           onClick={handlePlaceOrder}
-          disabled={placingOrder}
+          disabled={placingOrder || !selectedAddress || addingAddress || items.length === 0}
         >
           {placingOrder ? (
             <>
               <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
-              Processing...
+              {payMethod === 'payu' ? 'Opening PayU…' : 'Placing order…'}
             </>
           ) : (
-            "Place Order"
+            payMethod === 'payu' ? `Pay ${formatIndianPrice(total)}` : 'Place order'
           )}
         </button>
-        <p className="text-xs mt-2">By placing your order, you agree to Geniezy&apos;s privacy notice and conditions of use.</p>
+        {!selectedAddress && <p className="text-xs text-gray-500 mt-2 text-center">Add a delivery address to continue.</p>}
+        <p className="text-xs text-gray-600 mt-3 leading-relaxed">
+          You can cancel free until the seller packs your order, and return items after delivery under our{' '}
+          <Link href="/policies/returns" className="text-brand hover:underline">return &amp; refund policy</Link>.
+        </p>
 
-        <h3 className="text-lg font-bold mb-3 mt-3">Order Summary</h3>
-        <div className="text-sm text-gray-700 mb-4">
-          <div className="flex justify-between mb-1">
-            <span>Items ({cart?.total_items ?? cart?.totalItems ?? items.length}):</span>
-            <span>{formatIndianPrice(cart?.cart_subtotal ?? cart?.subtotal ?? 0)}</span>
+        <h2 className="text-lg font-bold mb-3 mt-4">Order summary</h2>
+        <div className="text-sm text-gray-700 space-y-1">
+          <div className="flex justify-between">
+            <span>Items ({itemCount})</span>
+            <span>{formatIndianPrice(subtotal)}</span>
           </div>
-
-          {/* show fees if present */}
-          { (cart?.platform_fee_amount || cart?.handling_fee_amount) && (
-            <>
-              {cart?.platform_fee_amount ? (
-                <div className="flex justify-between mb-1">
-                  <span>Platform fee:</span>
-                  <span>{formatIndianPrice(cart.platform_fee_amount)}</span>
-                </div>
-              ) : null}
-              {cart?.handling_fee_amount ? (
-                <div className="flex justify-between mb-1">
-                  <span>Handling fee:</span>
-                  <span>{formatIndianPrice(cart.handling_fee_amount)}</span>
-                </div>
-              ) : null}
-            </>
+          {discount > 0 && (
+            <div className="flex justify-between text-green-700">
+              <span>Discount</span>
+              <span>−{formatIndianPrice(discount)}</span>
+            </div>
           )}
-
-          <div className="flex justify-between mb-1">
-            <span>Delivery:</span>
-            <span>{cart?.delivery_fee_amount ? formatIndianPrice(cart.delivery_fee_amount) : 'Free'}</span>
+          <div className="flex justify-between">
+            <span>Delivery fee</span>
+            <span>{deliveryFee ? formatIndianPrice(deliveryFee) : 'Free'}</span>
           </div>
-
-          <div className="flex justify-between font-bold mt-2">
-            <span>Order Total:</span>
-            <span>{formatIndianPrice(cart?.cart_final_amount + cart?.platform_fee_amount + cart?.handling_fee_amount + cart?.delivery_fee_amount)}</span>
+          {platformFee > 0 && (
+            <div className="flex justify-between">
+              <span>Platform fee</span>
+              <span>{formatIndianPrice(platformFee)}</span>
+            </div>
+          )}
+          {handlingFee > 0 && (
+            <div className="flex justify-between">
+              <span>Handling fee</span>
+              <span>{formatIndianPrice(handlingFee)}</span>
+            </div>
+          )}
+          <div className="flex justify-between font-bold text-gray-900 pt-2 mt-2 border-t border-gray-200">
+            <span>Order total</span>
+            <span>{formatIndianPrice(total)}</span>
           </div>
         </div>
+      </aside>
+
+      {/* Phones: total and the place-order button stay in reach */}
+      <div className="h-20 w-full lg:hidden" aria-hidden="true" />
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-200 px-4 py-3 flex items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] text-gray-500">Order total</p>
+          <p className="text-base font-bold text-gray-900">{formatIndianPrice(total)}</p>
+        </div>
+        <button
+          type="button"
+          onClick={handlePlaceOrder}
+          disabled={placingOrder || !selectedAddress || addingAddress || items.length === 0}
+          className="min-h-11 shrink-0 rounded-full bg-brand px-6 text-sm font-semibold text-white hover:bg-brand-dark disabled:opacity-60"
+        >
+          {placingOrder ? 'Please wait…' : payMethod === 'payu' ? `Pay ${formatIndianPrice(total)}` : 'Place order'}
+        </button>
       </div>
     </>
   );

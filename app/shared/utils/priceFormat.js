@@ -71,3 +71,13 @@ export const formatCompactIndianPrice = (amount, showSymbol = true) => {
     return showSymbol ? '₹0' : '0';
   }
 }; 
+/**
+ * Shelf price: "₹1,299" for whole rupees, "₹49.50" otherwise (cards, rows, filters).
+ * Returns '' for a missing price so callers can decide what to show.
+ */
+export const formatRupees = (amount) => {
+  const n = typeof amount === 'string' ? parseFloat(amount) : amount;
+  if (n == null || !Number.isFinite(n)) return '';
+  const whole = Math.abs(n % 1) < 0.005;
+  return `₹${new Intl.NumberFormat('en-IN', { minimumFractionDigits: whole ? 0 : 2, maximumFractionDigits: whole ? 0 : 2 }).format(n)}`;
+};

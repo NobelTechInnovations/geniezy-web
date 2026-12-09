@@ -16,8 +16,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata = {
-  title: "GenieZy | Fast Delivery eCommerce Experience",
-  description: "GenieZy | Fast Delivery eCommerce Experience",
+  title: {
+    default: "Oykloom | Fast delivery from shops near you",
+    template: "%s | Oykloom",
+  },
+  description:
+    "Shop groceries, fresh food and everyday essentials from local sellers on Oykloom. Same-day delivery where a nearby shop delivers to you, standard delivery everywhere else.",
 };
 
 export default function RootLayout({ children }) {

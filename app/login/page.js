@@ -1,14 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { Suspense, useState, useEffect } from 'react';
+import Link from 'next/link';
+import Logo from '../components/brand/Logo';
 import { useDispatch, useSelector } from 'react-redux';
-import { useRouter } from 'next/navigation';
-import Image from 'next/image';
+import { useRouter, useSearchParams } from 'next/navigation';
 import api from '../redux/services/apiService';
 import { loginStart, loginSuccess, loginFailure } from '../redux/features/authSlice';
 import { saveAuthToDB } from '../services/authDB';
 import { getAnonymousId, clearAnonymousId } from '../services/browsingHistory/anonymousId';
-import { openDB, getCartItems, clearCart } from '../services/indexedDB';
+import { openDB } from '../services/indexedDB';
 import { cartService } from '../services/cart/cartService';
 
 const TOKEN_KEY = 'geniezy_token';
@@ -20,9 +21,7 @@ async function saveAuth(token, user) {
   localStorage.setItem(TOKEN_KEY, token);
   localStorage.setItem(USER_KEY, JSON.stringify(user));
   localStorage.setItem(EXPIRY_KEY, Date.now() + 30 * 24 * 60 * 60 * 1000);
-  // Set minimal cookie for SSR/middleware
   document.cookie = 'isLoggedIn=true; path=/; max-age=2592000';
-  // Set token as cookie for SSR
   document.cookie = `token=${token}; path=/; max-age=2592000`;
 }
 
@@ -38,7 +37,7 @@ async function saveAnonIdMap(anonId, userId) {
   });
 }
 
-const LoginPage = () => {
+function LoginForm() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [otp, setOtp] = useState('');
   const [showOtpInput, setShowOtpInput] = useState(false);
@@ -47,24 +46,55 @@ const LoginPage = () => {
   const [showProfileForm, setShowProfileForm] = useState(false);
   const [profile, setProfile] = useState({ name: '', email: '' });
   const [token, setToken] = useState('');
-  // Dev-only convenience: no SMS provider is wired up yet, so the backend
-  // returns the OTP directly in the request-otp response. Surface it here
-  // instead of making testers dig through the network tab. Safe to delete
-  // once real SMS delivery exists.
   const [devOtpHint, setDevOtpHint] = useState('');
+
   const dispatch = useDispatch();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { isAuthenticated } = useSelector((state) => state.auth);
+
+  // Where to go after login — ?redirect=/some/path or home
+  const wanted = searchParams.get('redirect') || '/';
+  // Only paths on this site: never //host or https://… (open redirect).
+  const redirectTo = wanted.startsWith('/') && !wanted.startsWith('//') && !wanted.startsWith('/\\') ? wanted : '/';
+  const [resendIn, setResendIn] = useState(0);
+  useEffect(() => {
+    if (resendIn <= 0) return undefined;
+    const t = setTimeout(() => setResendIn((n) => n - 1), 1000);
+    return () => clearTimeout(t);
+  }, [resendIn]);
 
   useEffect(() => {
     if (isAuthenticated) {
-      router.push('/');
+      router.replace(redirectTo);
     }
-  }, [isAuthenticated, router]);
+  }, [isAuthenticated, router, redirectTo]);
 
-  // OTP Request
+  const goAfterLogin = () => router.replace(redirectTo);
+
+  // Signed in (a returning buyer, or a new one who just gave their name): the
+  // cart they filled as a guest joins their account cart before any page
+  // reads it, then back to where they were going (checkout, an order, …).
+  const finishSignIn = async (tk, customer, anonId) => {
+    await saveAuth(tk, customer);
+    await saveAnonIdMap(anonId, customer.phone);
+    try {
+      await cartService.mergeGuestCart(tk);
+    } catch {
+      // Kept on this device; the next visit tries again (AuthProvider).
+    }
+    dispatch(loginSuccess(customer));
+    clearAnonymousId();
+    goAfterLogin();
+  };
+
+  // ── OTP request ──────────────────────────────────────────────────────
   const handlePhoneSubmit = async (e) => {
-    e.preventDefault();
+    e?.preventDefault?.();
+    if (!/^[6-9][0-9]{9}$/.test(phoneNumber)) {
+      setError('Enter your 10-digit mobile number.');
+      return;
+    }
     setError('');
     setLoading(true);
     dispatch(loginStart());
@@ -72,19 +102,22 @@ const LoginPage = () => {
       const response = await api.post('/v1/shop/auth/request-otp', { phone: phoneNumber });
       if (response.data.success) {
         setShowOtpInput(true);
+        setResendIn(30);
         setDevOtpHint(response.data.data?.otp || '');
       } else {
         setError(response.data.message || 'Failed to send OTP');
-        dispatch(loginFailure(response.data.message || 'Failed to send OTP'));
+        dispatch(loginFailure(response.data.message));
       }
-    } catch (error) {
-      setError(error.response?.data?.message || 'Failed to send OTP');
-      dispatch(loginFailure(error.response?.data?.message || 'Failed to send OTP'));
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Failed to send OTP';
+      setError(msg);
+      dispatch(loginFailure(msg));
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
-  // OTP Verify
+  // ── OTP verify ───────────────────────────────────────────────────────
   const handleOtpSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -94,39 +127,27 @@ const LoginPage = () => {
       const anonId = getAnonymousId();
       const response = await api.post('/v1/shop/auth/verify-otp', { phone: phoneNumber, otp, anonId });
       if (response.data.success) {
-        const { token, customer } = response.data.data;
-        setToken(token);
+        const { token: tk, customer } = response.data.data;
+        setToken(tk);
         if (!customer.name) {
           setShowProfileForm(true);
         } else {
-          await saveAuth(token, customer);
-          await saveAnonIdMap(anonId, customer.phone);
-          
-          try {
-            const localCartItems = await getCartItems();
-
-            cartService.adddToBulkCart(localCartItems);
-            
-          } catch (cartError) {
-            console.error('Error syncing cart:', cartError);
-          }
-
-          dispatch(loginSuccess(customer));
-          clearAnonymousId();
-          router.push('/');
+          await finishSignIn(tk, customer, anonId);
         }
       } else {
         setError(response.data.message || 'Invalid OTP');
-        dispatch(loginFailure(response.data.message || 'Invalid OTP'));
+        dispatch(loginFailure(response.data.message));
       }
-    } catch (error) {
-      setError(error.response?.data?.message || 'Invalid OTP');
-      dispatch(loginFailure(error.response?.data?.message || 'Invalid OTP'));
+    } catch (err) {
+      const msg = err.response?.data?.message || 'Invalid OTP';
+      setError(msg);
+      dispatch(loginFailure(msg));
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
-  // Profile Update for new users
+  // ── Profile complete (new user) ───────────────────────────────────────
   const handleProfileSubmit = async (e) => {
     e.preventDefault();
     setError('');
@@ -137,145 +158,173 @@ const LoginPage = () => {
       });
       if (response.data.success) {
         const updatedUser = { ...response.data.data.customer, ...profile };
-        await saveAuth(token, updatedUser);
-        await saveAnonIdMap(getAnonymousId(), updatedUser.phone);
-        dispatch(loginSuccess(updatedUser));
-        clearAnonymousId();
-        router.push('/');
+        await finishSignIn(token, updatedUser, getAnonymousId());
       } else {
         setError(response.data.message || 'Failed to update profile');
       }
-    } catch (error) {
-      setError(error.response?.data?.message || 'Failed to update profile');
+    } catch (err) {
+      setError(err.response?.data?.message || 'Failed to update profile');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   };
 
   return (
-    <div className="min-h-screen flex-1 flex flex-col items-center justify-center">
-      {/* <Image
-        src="/4.png"
-        alt="Logo"
-        width={120}
-        height={40}
-        className="mb-2"
-      /> */}
-      <h1 className='text-xl font-semibold py-2'>Snapzo Deals</h1>
-      <div className="w-full max-w-xs border border-gray-200 rounded-sm shadow-xs px-4 py-4 flex flex-col">
-        {!showProfileForm ? (
-          <>
-            <h2 className="text-lg mb-2">Login or Create Account</h2>
-            <p className="text-sm  mb-2">Enter your phone number</p>
-            {error && (
-              <div className="bg-[#004bad] border border-red-200 text-xs text-red-600 px-4 py-2 rounded w-full mb-2 text-center" role="alert">
-                <span className="block sm:inline">{error}</span>
-              </div>
-            )}
-            {!showOtpInput ? (
-              <form onSubmit={handlePhoneSubmit} className="w-full flex flex-col gap-2">
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4 py-12">
+      <div className="w-full max-w-sm">
+        {/* Logo */}
+        <div className="text-center mb-8">
+          <Link href="/" aria-label="Oykloom home" className="inline-flex justify-center"><Logo className="h-9 w-auto" /></Link>
+          <p className="text-sm text-gray-500 mt-1">Shop smarter, deliver faster</p>
+        </div>
+
+        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm px-6 py-7">
+          {!showProfileForm ? (
+            <>
+              <h1 className="text-lg font-bold text-gray-900 mb-1">{showOtpInput ? 'Enter the code' : 'Sign in or create account'}</h1>
+              <p className="text-sm text-gray-600 mb-5">{showOtpInput ? 'We sent a 6-digit code by SMS.' : 'One number for shopping, orders and returns. New here? We create your account.'}</p>
+
+              {error && (
+                <div role="alert" className="bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 rounded-lg mb-4">
+                  {error}
+                </div>
+              )}
+
+              {!showOtpInput ? (
+                <form onSubmit={handlePhoneSubmit} className="flex flex-col gap-3" noValidate>
+                  <label htmlFor="login-phone" className="text-sm font-medium text-gray-800">Mobile number</label>
+                  <div className="flex items-center border border-gray-300 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-brand/30 focus-within:border-brand transition-all">
+                    <span className="px-3 text-sm text-gray-500 shrink-0 border-r border-gray-200 py-3">+91</span>
+                    <input
+                      id="login-phone"
+                      type="tel"
+                      inputMode="numeric"
+                      autoComplete="tel-national"
+                      maxLength={10}
+                      value={phoneNumber}
+                      onChange={(e) => setPhoneNumber(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                      className="flex-1 px-3 py-3 text-base outline-none bg-transparent"
+                      placeholder="10-digit mobile number"
+                      required
+                      aria-invalid={!!error}
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full py-3 rounded-xl bg-brand hover:bg-brand-dark text-white font-semibold text-sm transition-colors disabled:opacity-60"
+                  >
+                    {loading ? 'Sending OTP…' : 'Continue'}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleOtpSubmit} className="flex flex-col gap-3">
+                  {devOtpHint && (
+                    <p className="text-xs text-center bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-lg px-3 py-2">
+                      Dev mode — OTP: <strong>{devOtpHint}</strong>
+                    </p>
+                  )}
+                  <p className="text-sm text-gray-600">Sent to <strong>+91 {phoneNumber}</strong></p>
+                  <label htmlFor="login-otp" className="text-sm font-medium text-gray-800">6-digit code</label>
+                  <input
+                    id="login-otp"
+                    type="text"
+                    autoComplete="one-time-code"
+                    autoFocus
+                    value={otp}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    className="w-full px-4 py-3 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none tracking-[0.3em] font-mono text-center"
+                    placeholder="Enter 6-digit OTP"
+                    required
+                    pattern="[0-9]{6}"
+                    maxLength="6"
+                    inputMode="numeric"
+                  />
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="w-full py-3 rounded-xl bg-brand hover:bg-brand-dark text-white font-semibold text-sm transition-colors disabled:opacity-60"
+                  >
+                    {loading ? 'Verifying…' : 'Verify and continue'}
+                  </button>
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() => { setShowOtpInput(false); setOtp(''); setError(''); }}
+                      className="min-h-11 text-sm text-gray-600 hover:text-brand transition-colors"
+                    >
+                      Change number
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handlePhoneSubmit()}
+                      disabled={resendIn > 0 || loading}
+                      className="min-h-11 text-sm font-medium text-brand hover:underline disabled:text-gray-400 disabled:no-underline"
+                    >
+                      {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <p className="text-xs text-center text-gray-500 mt-5 leading-relaxed">
+                <Link href="/help" className="underline hover:text-brand">Need help signing in?</Link>
+              </p>
+            </>
+          ) : (
+            <>
+              <h1 className="text-lg font-bold text-gray-900 mb-1">Welcome to Oykloom</h1>
+              <p className="text-sm text-gray-600 mb-5">Tell us your name for deliveries. Email is optional, for order updates.</p>
+
+              {error && (
+                <div role="alert" className="bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 rounded-lg mb-4">
+                  {error}
+                </div>
+              )}
+
+              <form onSubmit={handleProfileSubmit} className="flex flex-col gap-3">
+                <label htmlFor="profile-name" className="text-sm font-medium text-gray-800">Full name</label>
                 <input
-                  type="tel"
-                  id="phone"
-                  value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
-                  className="w-full px-2 py-2 border bg-white text-xs border-gray-300 rounded-sm "
-                  placeholder="Phone number"
-                  required
-                  pattern="[0-9]{10}"
-                  title="Please enter a valid 10-digit phone number"
-                />
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full py-2 rounded-md bg-[#004bad] text-white font-bold text-xs hover:bg-[#004bad] transition disabled:opacity-50"
-                >
-                  {loading ? 'Sending...' : 'Continue'}
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={handleOtpSubmit} className="w-full flex flex-col gap-2">
-                {devOtpHint && (
-                  <p className="text-xs text-center bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-sm px-2 py-1">
-                    Dev mode (no SMS configured) — your OTP is <strong>{devOtpHint}</strong>
-                  </p>
-                )}
-                <input
+                  id="profile-name"
                   type="text"
-                  id="otp"
-                  value={otp}
-                  onChange={(e) => setOtp(e.target.value)}
-                  className="w-full px-2 py-2 border bg-white text-xs border-gray-300 rounded-sm "
-                  placeholder="Enter OTP"
+                  autoComplete="name"
+                  placeholder="e.g. Priya Sharma"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
+                  value={profile.name}
+                  onChange={e => setProfile({ ...profile, name: e.target.value })}
                   required
-                  pattern="[0-9]{6}"
-                  title="Please enter the 6-digit OTP"
-                  maxLength="6"
+                />
+                <label htmlFor="profile-email" className="text-sm font-medium text-gray-800">Email <span className="font-normal text-gray-500">(optional)</span></label>
+                <input
+                  id="profile-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="you@example.com"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
+                  value={profile.email}
+                  onChange={e => setProfile({ ...profile, email: e.target.value })}
                 />
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-2 rounded-md bg-[#004bad] text-white font-bold text-xs hover:bg-[#004bad] transition disabled:opacity-50"
+                  className="w-full py-3 rounded-xl bg-brand hover:bg-brand-dark text-white font-semibold text-sm transition-colors disabled:opacity-60"
                 >
-                  {loading ? 'Verifying...' : 'Continue'}
+                  {loading ? 'Saving…' : 'Save and continue'}
                 </button>
               </form>
-            )}
-            <p className="text-xs text-center text-gray-600 mt-4 mb-2">
-              By continuing, you agree to Geniezy&apos;s{' '}
-              <a href="#" className="text-indigo-600 underline">Terms of Use</a> and{' '}
-              <a href="#" className="text-indigo-600 underline">Privacy Policy</a>.
-            </p>
-            <button
-              className="w-full py-2 mt-2 border border-gray-400 rounded-md text-xs text-gray-900 bg-white hover:bg-gray-100 transition"
-              type="button"
-              onClick={() => alert('Account creation coming soon!')}
-            >
-              Create Account
-            </button>
-            <div className="flex justify-center gap-4 mt-6 text-xs text-gray-500 w-full">
-              <a href="#" className="underline">Terms of Use</a>
-              <a href="#" className="underline">Privacy Policy</a>
-            </div>
-            <div className="text-center text-xs text-gray-400 mt-2">
-              © 2025 Geniezy. All rights reserved.
-            </div>
-          </>
-        ) : (
-          <form onSubmit={handleProfileSubmit} className="w-full flex flex-col gap-2">
-            <h2 className="text-lg mb-2">Complete your profile</h2>
-            <input
-              type="text"
-              placeholder="Full Name"
-              className="w-full px-2 py-2 border bg-white text-xs border-gray-300 rounded-sm"
-              value={profile.name}
-              onChange={e => setProfile({ ...profile, name: e.target.value })}
-              required
-            />
-            <input
-              type="email"
-              placeholder="Email"
-              className="w-full px-2 py-2 border bg-white text-xs border-gray-300 rounded-sm"
-              value={profile.email}
-              onChange={e => setProfile({ ...profile, email: e.target.value })}
-              required
-            />
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-2 rounded-md bg-indigo-600 text-white font-bold text-xs hover:bg-indigo-700 transition disabled:opacity-50"
-            >
-              {loading ? 'Saving...' : 'Save & Continue'}
-            </button>
-            {error && (
-              <div className="bg-[#004bad] border border-red-200 text-xs text-red-600 px-4 py-2 rounded w-full mt-2 text-center" role="alert">
-                <span className="block sm:inline">{error}</span>
-              </div>
-            )}
-          </form>
-        )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
-};
+}
 
-export default LoginPage; 
+// useSearchParams needs Suspense in the App Router
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<div className="min-h-screen bg-gray-50 flex items-center justify-center"><p className="text-gray-400 text-sm">Loading…</p></div>}>
+      <LoginForm />
+    </Suspense>
+  );
+}

@@ -4,52 +4,59 @@ import api from '@/app/redux/services/apiService';
 
 export const OrderService = {
 
-    paymentInit:async(payload= {}) => {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
-            if (!token) throw new Error("No auth token found");
-            if (token) {
-
-                try {
-                    const response = await api.post(
-                        '/v1/shop/payments/phonepe/initiate',
-                        payload,
-                        {
-                            headers: {
-                                "Content-Type": "application/json",
-                                Authorization: `Bearer ${token}`
-                            }
-                        }
-                    );
-                    return response.data;
-    
-                }
-                catch (error){
-                    console.error('Error Order placing API:', error);
-                }
-            }
+    /** Which payment options are switched on (public). */
+    paymentMethods: async () => {
+        try {
+            const response = await api.get('/v1/shop/payments/methods');
+            return response.data?.data || { cod: true, payu: false };
+        } catch {
+            return { cod: true, payu: false };
+        }
     },
 
+    /** PayU form for an order group placed with payment_method "payu". */
+    payuStart: async (orderGroupId) => {
+        const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
+        if (!token) throw new Error('Please sign in again to pay.');
+        try {
+            const response = await api.post('/v1/shop/payments/payu/start', { order_group_id: orderGroupId }, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            if (!response.data?.success) throw new Error(response.data?.message || 'Could not start the payment');
+            return response.data.data;
+        } catch (error) {
+            throw new Error(error.response?.data?.message || error.message || 'Could not start the payment. Please try again.');
+        }
+    },
 
+    /** Sends the browser to PayU's payment page (a normal form POST). */
+    goToGateway: (pay) => {
+        const form = document.createElement('form');
+        form.method = pay.method || 'POST';
+        form.action = pay.action;
+        Object.entries(pay.fields || {}).forEach(([name, value]) => {
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = name;
+            input.value = value ?? '';
+            form.appendChild(input);
+        });
+        document.body.appendChild(form);
+        form.submit();
+    },
+
+    /** Places the order; throws an Error carrying the server's message on failure. */
     orderPlace: async (payload = {}) => {
         const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
-        if (!token) throw new Error("No auth token found");
-        if (token) {
-            try {
-                const response = await api.post(
-                    '/v1/shop/cart/checkout/placeorder',
-                    payload,
-                    {
-                        headers: {
-                            Authorization: `Bearer ${token}`
-                        }
-                    }
-                );
-                return response.data;
-
-            }
-            catch (error){
-                console.error('Error Order placing API:', error);
-            }
+        if (!token) throw new Error('Please sign in again to place your order.');
+        try {
+            const response = await api.post('/v1/shop/cart/checkout/placeorder', payload, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            if (!response.data?.success) throw new Error(response.data?.message || 'Order placement failed');
+            return response.data;
+        } catch (error) {
+            throw new Error(error.response?.data?.message || error.message || 'We couldn’t place your order. Please try again.');
         }
     }
 }

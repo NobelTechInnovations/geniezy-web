@@ -5,19 +5,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FiCheckCircle } from 'react-icons/fi';
 import { orderApi } from '../redux/services/apiService';
-
-const ORDER_STATUS_STEPS = [
-  { key: 'pending', label: 'Confirmed' },
-  { key: 'processing', label: 'Packed' },
-  { key: 'ready_to_ship', label: 'Out for Delivery' },
-  { key: 'shipped', label: 'Arriving Soon' },
-  { key: 'delivered', label: 'Delivered' },
-];
-
-function doneCountFor(status) {
-  const idx = ORDER_STATUS_STEPS.findIndex((s) => s.key === status);
-  return idx === -1 ? 1 : idx + 1; // 'pending' -> at least "Confirmed" is done
-}
+import { loginUrl } from '../services/session';
+import { ORDER_STEPS, DeliveryBadge, STOPPED_HELP, isStopped, statusLabel, statusTone, stepIndex } from '../shared/orderStatus';
 
 export default function OrderSuccess() {
   const router = useRouter();
@@ -28,7 +17,7 @@ export default function OrderSuccess() {
   useEffect(() => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
     if (!token) {
-      router.push('/login');
+      router.push(loginUrl(window.location.pathname + window.location.search));
       return;
     }
 
@@ -40,7 +29,9 @@ export default function OrderSuccess() {
           // getMyOrders is sorted newest-first. A single checkout can split
           // into several orders (one per seller) — show every order that
           // shares the most recent order_group_id together.
-          const latestGroupId = response.data[0].order_group_id;
+          // Back from PayU: show the checkout that was just paid for.
+          const wanted = new URLSearchParams(window.location.search).get('group');
+          const latestGroupId = (wanted && response.data.some((o) => o.order_group_id === wanted)) ? wanted : response.data[0].order_group_id;
           const latestOrders = latestGroupId
             ? response.data.filter((o) => o.order_group_id === latestGroupId)
             : [response.data[0]];
@@ -50,7 +41,7 @@ export default function OrderSuccess() {
         }
       } catch (err) {
         if (err.response?.status === 401) {
-          router.push('/login');
+          router.push(loginUrl(window.location.pathname + window.location.search));
           return;
         }
         setError(err.response?.data?.message || 'Could not load your order');
@@ -95,9 +86,12 @@ export default function OrderSuccess() {
           <div className="flex items-center gap-2 mb-2">
             <FiCheckCircle className="text-green-600 text-2xl" />
             <span className="text-green-700 font-semibold">
-              {orders.length > 1 ? 'Your orders are confirmed!' : 'Your order is confirmed!'}
+              {orders.length > 1 ? 'Your orders are placed!' : 'Your order is placed!'}
             </span>
           </div>
+          <p className="text-sm text-gray-500 mb-1">
+            {orders.length > 1 ? 'Each shop will confirm its order shortly.' : 'The shop will confirm your order shortly.'} You can follow it in My Orders.
+          </p>
           {delivery?.address && (
             <p className="text-sm text-gray-500 mb-1">
               Delivering to: {delivery.address}{delivery.pincode ? ` - ${delivery.pincode}` : ''}
@@ -106,9 +100,18 @@ export default function OrderSuccess() {
           <p className="text-gray-900 font-bold text-lg mb-1">
             Total ₹{totalAmount.toLocaleString('en-IN')}
           </p>
+          {orders.every((o) => o.payment?.status === 'paid') && (
+            <p className="text-xs text-green-700 mb-2">Payment received. Your order has gone to the shop.</p>
+          )}
+          {orders.some((o) => o.payment?.status === 'awaiting_payment') && (
+            <p className="text-xs text-amber-700 mb-2">Waiting for the bank to confirm your payment. We send the order to the shop as soon as it does.</p>
+          )}
+          {orders.every((o) => (o.payment?.method || 'cod') === 'cod') && (
+            <p className="text-xs text-gray-500 mb-2">Cash on delivery: pay when your order arrives.</p>
+          )}
           {orders.length > 1 && (
             <p className="text-xs text-gray-500 mb-2">
-              Split into {orders.length} shipments — items ship independently from each seller.
+              Split into {orders.length} shipments: each seller packs and sends their items separately.
             </p>
           )}
           <Link href="/orders">
@@ -121,8 +124,8 @@ export default function OrderSuccess() {
         {/* One status card per order (usually one, but a multi-seller
             checkout produces several independent orders) */}
         {orders.map((order) => {
-          const doneCount = doneCountFor(order.status);
-          const isCancelled = order.status === 'cancelled' || order.status === 'rejected';
+          const doneCount = stepIndex(order.status) + 1;
+          const isCancelled = isStopped(order.status);
           return (
             <div key={order._id} className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 mb-5">
               <div className="flex items-center justify-between mb-1">
@@ -131,20 +134,26 @@ export default function OrderSuccess() {
                   ₹{Number(order.final_amount || 0).toLocaleString('en-IN')}
                 </span>
               </div>
-              <p className="text-xs text-gray-400 mb-5">Track this order in real time</p>
+              <div className="flex flex-wrap items-center gap-2 mb-5">
+                <DeliveryBadge type={order.delivery_type} />
+                <Link href={`/orders/${order._id}`} className="text-xs text-[#004bad] hover:underline">Follow this order</Link>
+              </div>
 
               {isCancelled ? (
-                <span className="inline-block text-sm font-semibold px-3 py-1 rounded-full bg-red-100 text-red-700">
-                  {order.status === 'cancelled' ? 'Cancelled' : 'Rejected'}
-                </span>
+                <div>
+                  <span className={`inline-block text-sm font-semibold px-3 py-1 rounded-full ${statusTone(order.status)}`}>
+                    {statusLabel(order.status)}
+                  </span>
+                  {STOPPED_HELP[order.status] && <p className="text-sm text-gray-500 mt-2">{STOPPED_HELP[order.status]}</p>}
+                </div>
               ) : (
                 <div className="flex items-start justify-between relative">
                   <div className="absolute top-4 left-0 right-0 h-0.5 bg-gray-200" />
                   <div
                     className="absolute top-4 left-0 h-0.5 bg-[#004bad] transition-all"
-                    style={{ width: `${((doneCount - 1) / (ORDER_STATUS_STEPS.length - 1)) * 100}%` }}
+                    style={{ width: `${((doneCount - 1) / (ORDER_STEPS.length - 1)) * 100}%` }}
                   />
-                  {ORDER_STATUS_STEPS.map((step, idx) => {
+                  {ORDER_STEPS.map((step, idx) => {
                     const done = idx < doneCount;
                     return (
                       <div key={step.key} className="flex flex-col items-center z-10 flex-1">

@@ -1,11 +1,10 @@
-
 "use client"
 
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import Link from 'next/link';
 import S3Image from '@/app/shared/utils/S3Image';
 import { useSearchParams } from 'next/navigation';
-import { FiCheckCircle } from 'react-icons/fi';
+import { FiCheckCircle, FiShoppingCart, FiArrowRight, FiHome } from 'react-icons/fi';
 import RecentViewProducts from '@/app/components/home/RecentViewProducts';
 
 export default function ThankYouPage() {
@@ -14,52 +13,74 @@ export default function ThankYouPage() {
   const itemImage = searchParams.get('itemImage');
   const error = searchParams.get('error');
 
+  /* ── Error state ────────────────────────────────────────────────────── */
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50 px-4">
-        <div className="mb-6">
-          <FiCheckCircle className="w-16 h-16 text-red-500" />
+      <main className="min-h-screen bg-gray-50 flex items-center justify-center px-4 py-16">
+        <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-10 max-w-sm w-full text-center">
+          <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-4">
+            <FiShoppingCart className="w-7 h-7 text-red-400" />
+          </div>
+          <h2 className="text-lg font-bold text-gray-900 mb-2">Couldn't add to cart</h2>
+          <p className="text-sm text-gray-500 mb-7">Something went wrong. Please go back and try again.</p>
+          <Link href="/" className="w-full bg-brand hover:bg-brand-dark text-white py-3 rounded-xl font-semibold text-sm transition-colors text-center block">
+            Back to Home
+          </Link>
         </div>
-        <h2 className="text-2xl md:text-3xl font-bold mb-2 text-gray-900">Failed to add item to cart</h2>
-        <p className="text-gray-600 mb-6 text-center max-w-md">There was an error adding the item to your cart. Please try again.</p>
-        <Link href="/" className="bg-[#004bad] hover:bg-[#004bad] text-white px-4 py-1 rounded-sm font-semibold shadow transition">Return to Home</Link>
-      </div>
+      </main>
     );
   }
 
-  if (!itemName) {
-     // If no item name is present, it means the user likely navigated directly
-     // or there was an issue. Redirect to the main cart page.
-     // This is a basic fallback. A more robust solution might involve fetching cart here.
-     // For now, assuming direct navigation to the thank you page is not the primary flow.
-    return (
-       <div className="flex flex-col items-center justify-center min-h-screen bg-gray-50 px-4">
-         <h2 className="text-2xl md:text-3xl font-bold mb-2 text-gray-900">Thank You</h2>
-         <p className="text-gray-600 mb-6 text-center max-w-md">Your action was processed.</p>
-         <Link href="/cart" className="bg-blue-500 hover:bg-blue-700 text-white px-4 py-1 rounded-sm font-semibold shadow transition">Go to Cart</Link>
-       </div>
-    );
-  }
-
+  /* ── Success state ──────────────────────────────────────────────────── */
   return (
     <>
-      <div className='mb-4'>
-        <div className="flex flex-col items-center justify-center min-h-100 bg-gray-50">
-          <div className="mb-2 flex gap-2">
-            <FiCheckCircle className="w-8 h-8 text-green-500" />Thank you!
+      <main className="min-h-[70vh] bg-gray-50 flex items-center justify-center px-4 py-12">
+        <div className="bg-white rounded-3xl shadow-sm border border-gray-100 p-8 max-w-md w-full">
+
+          {/* Success icon */}
+          <div className="flex items-center justify-center mb-6">
+            <div className="w-14 h-14 rounded-full bg-green-50 flex items-center justify-center">
+              <FiCheckCircle className="w-8 h-8 text-green-500" />
+            </div>
           </div>
-          <h2 className="text-2xl md:text-lg font-bold mb-2 text-gray-900">{itemName} added in your cart.</h2>
-        
-          {itemImage && (
-            <div className="w-32 h-32 flex items-center justify-center overflow-hidden">
-              <S3Image src={itemImage} alt={itemName} className="w-full h-full object-contain" />
+
+          <p className="text-center text-sm font-semibold text-green-600 mb-1 uppercase tracking-wide">Added to cart!</p>
+
+          {/* Product preview */}
+          {itemImage && itemName && (
+            <div className="flex items-center gap-4 my-5 p-4 bg-gray-50 rounded-2xl border border-gray-100">
+              <div className="w-16 h-16 rounded-xl border border-gray-200 bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                <S3Image src={itemImage} alt={itemName} className="w-full h-full object-contain" />
+              </div>
+              <p className="text-sm font-semibold text-gray-900 line-clamp-2 leading-snug">{itemName}</p>
             </div>
           )}
-          
-          <Link href="/cart" className=" text-black  text-md font-semibold underline">Go to Cart</Link>
+
+          {!itemImage && itemName && (
+            <p className="text-center text-base font-semibold text-gray-900 my-4">{itemName}</p>
+          )}
+
+          {/* Actions */}
+          <div className="flex flex-col gap-3 mt-6">
+            <Link href="/cart" className="w-full bg-brand hover:bg-brand-dark text-white py-3 rounded-xl font-semibold text-sm transition-colors text-center flex items-center justify-center gap-2">
+              <FiShoppingCart size={15} />
+              View Cart & Checkout
+            </Link>
+            <Link href="/" className="w-full bg-white border border-gray-200 hover:bg-gray-50 text-gray-700 py-3 rounded-xl font-semibold text-sm transition-colors text-center flex items-center justify-center gap-2">
+              <FiHome size={14} />
+              Continue Shopping
+            </Link>
+          </div>
+
+          <p className="text-[11px] text-gray-400 text-center mt-5">
+            🔒 Your cart is saved securely
+          </p>
         </div>
+      </main>
+
+      <div className="bg-gray-50 pb-8">
         <RecentViewProducts />
       </div>
-     </>
+    </>
   );
 }

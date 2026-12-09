@@ -1,13 +1,15 @@
-const ProductCardSkeleton = () => {
-  return (
-    <div className="bg-white border border-gray-100 rounded-lg p-2 flex flex-col items-center animate-pulse">
-      <div className="w-full aspect-square bg-gray-200 rounded mb-2" />
-      <div className="w-3/4 h-4 bg-gray-200 rounded mb-2" />
-      <div className="w-1/2 h-3 bg-gray-200 rounded mb-2" />
-      <div className="w-2/3 h-6 bg-gray-200 rounded mb-2" />
-      <div className="w-1/4 h-3 bg-gray-200 rounded" />
+/** Placeholder with the exact footprint of ProductCard, so nothing jumps when data lands. */
+const ProductCardSkeleton = () => (
+  <div className="flex h-full flex-col bg-white" aria-hidden="true">
+    <div className="aspect-square w-full animate-pulse bg-gray-100 motion-reduce:animate-none" />
+    <div className="flex flex-1 flex-col gap-2 pt-2">
+      <div className="h-3 w-1/3 animate-pulse rounded bg-gray-100" />
+      <div className="h-4 w-full animate-pulse rounded bg-gray-100" />
+      <div className="h-4 w-2/3 animate-pulse rounded bg-gray-100" />
+      <div className="h-6 w-1/2 animate-pulse rounded bg-gray-100" />
+      <div className="mt-auto h-9 w-full animate-pulse rounded-md bg-gray-100" />
     </div>
-  );
-};
+  </div>
+);
 
-export default ProductCardSkeleton; 
+export default ProductCardSkeleton;

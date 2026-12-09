@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { getSessionId } from '../../services/browsingHistory/sessionId';
+import { currentToken, endSession, isPrivatePath, loginUrl } from '../../services/session';
 
 // API Configuration
 const API_CONFIG = {
@@ -13,6 +14,8 @@ const API_CONFIG = {
       homeFeed: 'v1/shop/gz/home-feed',
       recommendations: 'v1/shop/gz/recommendations',
       wishlist: 'v1/shop/gz/wishlist',
+      ads: 'v1/shop/gz/ads',
+      reviews: 'v1/shop/gz/reviews',
     }
   }
 };
@@ -34,6 +37,15 @@ const getVersionedEndpoint = (version, service, endpoint) => {
   return `${basePath}/${endpoint}`.replace(/\/+/g, '/');
 };
 
+// Every filter/sort the listing engine understands (category, search, browse).
+const LISTING_KEYS = [
+  'lat', 'lng', 'includeOutOfRange', 'anonId', 'brand', 'minPrice', 'maxPrice', 'discount',
+  'inStock', 'delivery', 'sub', 'attrs', 'sort', 'page', 'limit', 'category',
+];
+const listingParams = (params = {}) => Object.fromEntries(
+  LISTING_KEYS.filter((k) => params[k] !== undefined && params[k] !== null && params[k] !== '').map((k) => [k, params[k]]),
+);
+
 // Request interceptor for adding auth token
 api.interceptors.request.use(
   (config) => {
@@ -52,18 +64,19 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor for error handling
+// A 401 for a call that carried this device's token means the sign-in ended
+// (30 days, or signed out elsewhere): sign out here at once, and on a page
+// that needs it, go to sign-in and come back. Guests' 401s change nothing.
 api.interceptors.response.use(
   (response) => response,
-  (error) => {
-    const originalRequest = error.config;
-    
-    // Handle 401 Unauthorized errors (token expired)
-    if (error.response?.status === 401 && !originalRequest._retry) {
-      // Implement token refresh logic if needed
-      // or redirect to login
+  async (error) => {
+    const sent = String(error.config?.headers?.Authorization || '').replace(/^Bearer\s+/i, '');
+    const token = currentToken();
+    if (error.response?.status === 401 && token && sent === token) {
+      await endSession();
+      const here = `${window.location.pathname}${window.location.search}`;
+      if (isPrivatePath(window.location.pathname)) window.location.replace(loginUrl(here));
     }
-    
     return Promise.reject(error);
   }
 );
@@ -88,6 +101,15 @@ export const categoryApi = {
     } catch (error) {
       throw error;
     }
+  },
+
+  /**
+   * Every top-level category with its sub-categories (for the All categories page).
+   */
+  getCategoryTree: async (version = 'v1') => {
+    const endpoint = getVersionedEndpoint(version, 'catalog', 'listing');
+    const response = await api.get(endpoint, { params: { tree: true, limit: 100 } });
+    return response.data;
   },
 
   /**
@@ -133,29 +155,43 @@ export const categoryApi = {
   getCategoryProducts: async (categoryId, filters = {}, version = 'v1') => {
     try {
       const endpoint = getVersionedEndpoint(version, 'catalog', `${categoryId}/items`);
-      const { lat, lng, minPrice, maxPrice, brand, subcategory, page, limit, includeOutOfRange } = filters;
-      const response = await api.get(endpoint, {
-        params: { lat, lng, minPrice, maxPrice, brand, subcategory, page, limit, includeOutOfRange }
-      });
+      const response = await api.get(endpoint, { params: listingParams(filters) });
       return response.data;
     } catch (error) {
       throw error;
     }
-  }
+  },
+
+  /** Header mega menu + footer: { departments (3 levels, with counts), popular_searches, top_brands }. */
+  getMenu: async (version = 'v1') => {
+    const endpoint = getVersionedEndpoint(version, 'catalog', 'menu');
+    const response = await api.get(endpoint);
+    return response.data;
+  },
+
+  /** Every product (optionally one `category`), same filters/sorts/facets as a category page. */
+  browse: async (params = {}, version = 'v1') => {
+    const endpoint = getVersionedEndpoint(version, 'catalog', 'nearby');
+    const response = await api.get(endpoint, { params: listingParams(params) });
+    return response.data;
+  },
 };
 
-// Backend-owned, fully-tracked search (Phase 4, M4) — powers the dedicated
-// /search results page. Distinct from the Algolia-backed live typeahead
-// dropdown in Search.js, which is unchanged and still hits Algolia directly
-// for fast as-you-type suggestions.
+// Backend-owned search. `search` powers the tracked /search results page;
+// `suggest` feeds the as-you-type list under the header search box
+// (Search.js). Both come from Oykloom's own catalog; Algolia is no longer used.
 export const searchApi = {
+  /** Header search box suggestions: { query, suggestions: [{ _id, product_id, title, type, sku, delivery_type }] } */
+  suggest: async ({ q, lat, lng } = {}, version = 'v1') => {
+    const endpoint = getVersionedEndpoint(version, 'catalog', 'suggest');
+    const response = await api.get(endpoint, { params: { q, lat, lng } });
+    return response.data;
+  },
+
   search: async (params = {}, version = 'v1') => {
     try {
       const endpoint = getVersionedEndpoint(version, 'catalog', 'search');
-      const { q, lat, lng, page, limit, minPrice, maxPrice, brand, anonId } = params;
-      const response = await api.get(endpoint, {
-        params: { q, lat, lng, page, limit, minPrice, maxPrice, brand, anonId },
-      });
+      const response = await api.get(endpoint, { params: { q: params.q, ...listingParams(params) } });
       return response.data;
     } catch (error) {
       throw error;
@@ -180,19 +216,14 @@ export const productApi = {
         throw new Error('GSPIN is required');
       }
 
-      const { pid, type, p_sku } = queryParams;
-      if (!pid) {
-        throw new Error('Product ID is required');
-      }
+      // gspin identifies the product; pid is only a hint the server ignores.
+      // lat/lng (buyer location) let the server say same-day vs standard.
+      const { pid, type, p_sku, lat, lng } = queryParams;
 
       const endpoint = getVersionedEndpoint(version, 'catalog', `listing/${gspin}/info`);
-      
+
       const response = await api.get(endpoint, {
-        params: {
-          pid,
-          type,
-          p_sku
-        }
+        params: { pid, type, p_sku, lat, lng }
       });
 
       return response.data;
@@ -302,7 +333,31 @@ export const orderApi = {
     } catch (error) {
       throw error;
     }
-  }
+  },
+
+  /** Cancel before the seller packs it: { reason (key of cancel_reasons), note } */
+  cancelOrder: async (orderId, body, version = 'v1') => {
+    const response = await api.post(getVersionedEndpoint(version, 'orders', `${orderId}/cancel`), body);
+    return response.data;
+  },
+
+  /** Return delivered items: { items: [{ item_id, qty }], reason, details, upi } */
+  requestReturn: async (orderId, body, version = 'v1') => {
+    const response = await api.post(getVersionedEndpoint(version, 'orders', `${orderId}/return`), body);
+    return response.data;
+  },
+
+  /** Orders with a return or a refund, newest first. */
+  getMyReturns: async (version = 'v1') => {
+    const response = await api.get(getVersionedEndpoint(version, 'orders', 'returns'));
+    return response.data;
+  },
+
+  /** Cancel and return reasons, return windows and refund days (public). */
+  getOptions: async (version = 'v1') => {
+    const response = await api.get(getVersionedEndpoint(version, 'orders', 'options'));
+    return response.data;
+  },
 };
 
 // Fire-and-forget behavior tracking (view/search events) — powers the
@@ -319,6 +374,27 @@ const guessDeviceType = () => {
   if (w < 768) return 'mobile';
   if (w < 1024) return 'tablet';
   return 'desktop';
+};
+
+// Sponsored listings: tell the server a sponsored product was opened. Sent
+// with keepalive so it survives the navigation to the product page; the
+// seller is charged for it (at most once per buyer per product per 30 min).
+export const adApi = {
+  click: (adToken, anonId) => {
+    if (typeof window === 'undefined' || !adToken) return;
+    try {
+      const token = localStorage.getItem('geniezy_token');
+      const url = `${API_CONFIG.baseURL.replace(/\/+$/, '')}/${getVersionedEndpoint('v1', 'ads', 'click')}`;
+      fetch(url, {
+        method: 'POST',
+        keepalive: true,
+        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ token: adToken, anonId }),
+      }).catch(() => {});
+    } catch {
+      // best-effort: never block the buyer
+    }
+  },
 };
 
 export const eventApi = {
@@ -364,12 +440,19 @@ export const homeFeedApi = {
   getFeed: async (params = {}, version = 'v1') => {
     try {
       const endpoint = getVersionedEndpoint(version, 'homeFeed', '');
-      const { lat, lng, anonId } = params;
-      const response = await api.get(endpoint, { params: { lat, lng, anonId } });
+      const { lat, lng, anonId, includeOutOfRange } = params;
+      const response = await api.get(endpoint, { params: { lat, lng, anonId, includeOutOfRange } });
       return response.data;
     } catch (error) {
       throw error;
     }
+  },
+
+  /** Recently viewed products as listing cards: { products }. */
+  getRecent: async ({ lat, lng, anonId, exclude } = {}, version = 'v1') => {
+    const endpoint = getVersionedEndpoint(version, 'homeFeed', 'recent');
+    const response = await api.get(endpoint, { params: { lat, lng, anonId, exclude } });
+    return response.data;
   },
 };
 
@@ -390,10 +473,10 @@ export const recommendationApi = {
   getRecommendations: async (params = {}, version = 'v1') => {
     try {
       const endpoint = getVersionedEndpoint(version, 'recommendations', '');
-      const { context, categoryId, productId, searchQuery, cartProductIds, lat, lng, anonId } = params;
+      const { context, categoryId, productId, searchQuery, cartProductIds, lat, lng, anonId, includeOutOfRange } = params;
       const response = await api.get(endpoint, {
         params: {
-          context, categoryId, productId, searchQuery, lat, lng, anonId,
+          context, categoryId, productId, searchQuery, lat, lng, anonId, includeOutOfRange,
           cartProductIds: Array.isArray(cartProductIds) ? cartProductIds.join(',') : cartProductIds,
         },
       });
@@ -435,6 +518,22 @@ export const wishlistApi = {
     } catch (error) {
       throw error;
     }
+  },
+};
+
+/** Ratings and reviews of a product (by product_id). */
+export const reviewApi = {
+  /** { summary: { count, average, stars }, reviews, page, pages, viewer: { can_review, reason, my_review } } */
+  list: async (productId, { page = 1, sort = 'recent' } = {}, version = 'v1') => {
+    const endpoint = getVersionedEndpoint(version, 'reviews', encodeURIComponent(productId));
+    const response = await api.get(endpoint, { params: { page, sort } });
+    return response.data;
+  },
+  /** Adds or edits the signed-in buyer's review: { rating, title, body }. Only after delivery. */
+  save: async (productId, review, version = 'v1') => {
+    const endpoint = getVersionedEndpoint(version, 'reviews', encodeURIComponent(productId));
+    const response = await api.post(endpoint, review);
+    return response.data;
   },
 };
 

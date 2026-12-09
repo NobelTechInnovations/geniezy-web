@@ -24,7 +24,8 @@ const MobileBottomNav = () => {
           const items = Array.isArray(response.data)
             ? response.data
             : (response.data?.items || []);
-          setCartCount(items.length);
+          // Items saved for later are not in the cart.
+          setCartCount(items.filter((item) => !item.saveForLater).reduce((n, item) => n + (Number(item.quantity) || 1), 0));
         }
       } catch {
         setCartCount(0);
@@ -38,9 +39,9 @@ const MobileBottomNav = () => {
 
   const tabs = [
     { href: '/', label: 'Home', icon: FiHome, match: (p) => p === '/' },
-    { href: '/gc/electronics?gc_id=681cabfed9abf241b6aa6d37', label: 'Categories', icon: FiGrid, match: (p) => p.startsWith('/gc') || p.startsWith('/delivery-now') },
+    { href: '/categories', label: 'Categories', icon: FiGrid, match: (p) => p.startsWith('/categories') || p.startsWith('/gc') || p.startsWith('/delivery-now') },
     { href: '/cart', label: 'Cart', icon: FiShoppingBag, match: (p) => p.startsWith('/cart'), badge: cartCount },
-    { href: isAuthenticated ? '/orders' : '/login', label: isAuthenticated ? 'Account' : 'Login', icon: FiUser, match: (p) => p.startsWith('/orders') || p.startsWith('/login') },
+    { href: isAuthenticated ? '/account' : '/login', label: isAuthenticated ? 'Account' : 'Login', icon: FiUser, match: (p) => ['/account', '/orders', '/returns', '/login'].some((x) => p.startsWith(x)) },
   ];
 
   return (
