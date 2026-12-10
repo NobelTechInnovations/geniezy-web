@@ -71,7 +71,7 @@ export default function CategoriesClient() {
         {error ? (
           <div className="bg-white rounded-xl border border-red-100 p-6 text-center">
             <p className="text-sm text-red-600 mb-3">{error}</p>
-            <button type="button" onClick={load} className="bg-[#004bad] text-white px-6 py-2 rounded-full text-sm font-semibold hover:bg-[#003a8c]">
+            <button type="button" onClick={load} className="bg-brand text-white px-6 py-2 rounded-full text-sm font-semibold hover:bg-brand-dark">
               Try again
             </button>
           </div>

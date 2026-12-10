@@ -48,13 +48,13 @@ const LocationGateModal = ({ onResolved }) => {
             <button
               onClick={handleDetectLocation}
               disabled={loading}
-              className="w-full bg-[#004bad] text-white font-semibold py-2.5 rounded-full text-sm hover:bg-blue-800 transition disabled:opacity-60"
+              className="w-full bg-brand text-white font-semibold py-2.5 rounded-full text-sm hover:bg-blue-800 transition disabled:opacity-60"
             >
               {loading ? 'Detecting…' : 'Use my current location'}
             </button>
             <button
               onClick={() => setShowManualEntry(true)}
-              className="w-full text-[#004bad] text-sm font-medium py-2.5 mt-2 hover:underline"
+              className="w-full text-brand text-sm font-medium py-2.5 mt-2 hover:underline"
             >
               Enter pincode manually
             </button>
@@ -70,12 +70,12 @@ const LocationGateModal = ({ onResolved }) => {
               value={pincode}
               onChange={(e) => setPincode(e.target.value.replace(/\D/g, ''))}
               onKeyDown={(e) => { if (e.key === 'Enter') handleManualResolve(); }}
-              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-[#004bad]"
+              className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm mb-3 focus:outline-none focus:ring-2 focus:ring-brand"
             />
             <button
               onClick={handleManualResolve}
               disabled={loading}
-              className="w-full bg-[#004bad] text-white font-semibold py-2.5 rounded-full text-sm hover:bg-blue-800 transition disabled:opacity-60"
+              className="w-full bg-brand text-white font-semibold py-2.5 rounded-full text-sm hover:bg-blue-800 transition disabled:opacity-60"
             >
               {loading ? 'Setting location…' : 'Continue'}
             </button>

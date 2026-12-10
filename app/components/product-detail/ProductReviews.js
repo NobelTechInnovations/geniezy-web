@@ -201,7 +201,7 @@ export default function ProductReviews({ productId, productName }) {
   return (
     <section aria-labelledby="pdp-reviews" className="bg-white">
       <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
-        <h2 id="pdp-reviews" className="text-base font-bold text-gray-900 sm:text-lg">Ratings &amp; reviews</h2>
+        <h2 id="pdp-reviews" className="scroll-mt-32 text-base font-bold text-gray-900 sm:text-lg">Ratings &amp; reviews</h2>
         {summary.count > 0 && (
           <label className="flex items-center gap-2 text-sm text-gray-600">
             <span className="hidden sm:inline">Sort by</span>

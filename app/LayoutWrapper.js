@@ -6,6 +6,7 @@ import Header from "./components/layout/Header";
 import Footer from "./components/layout/Footer";
 import MobileBottomNav from "./components/layout/MobileBottomNav";
 import NavigationProgress from "./components/common/NavigationProgress";
+import CookieBanner from "./components/legal/CookieBanner";
 
 export default function LayoutWrapper({ children }) {
   const pathname = usePathname();
@@ -27,6 +28,8 @@ export default function LayoutWrapper({ children }) {
       <main className={`flex-grow ${!hasCustomLayout ? 'pb-14 md:pb-0' : ''}`}>{children}</main>
       {!hasCustomLayout && <Footer />}
       {!hasCustomLayout && <MobileBottomNav />}
+      {/* Shown on every page, sign-in and checkout too, until the visitor chooses. */}
+      <CookieBanner aboveBottomNav={!hasCustomLayout} />
     </div>
   );
 }

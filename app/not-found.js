@@ -7,7 +7,7 @@ export default function NotFound() {
   return (
     <div className="flex flex-col items-center justify-center min-h-[60vh] text-center px-4">
       <div className="w-20 h-20 rounded-full bg-blue-50 flex items-center justify-center mb-5">
-        <FiAlertCircle className="text-[#004bad] text-4xl" />
+        <FiAlertCircle className="text-brand text-4xl" />
       </div>
       <h1 className="text-6xl font-black text-gray-900 mb-2">404</h1>
       <h2 className="text-xl font-semibold text-gray-700 mb-2">Page not found</h2>
@@ -16,7 +16,7 @@ export default function NotFound() {
       </p>
       <Link
         href="/"
-        className="bg-[#004bad] text-white px-7 py-2.5 rounded-full font-semibold text-sm hover:bg-blue-800 transition"
+        className="bg-brand text-white px-7 py-2.5 rounded-full font-semibold text-sm hover:bg-blue-800 transition"
       >
         Go back home
       </Link>

@@ -6,6 +6,7 @@ import Logo from '../brand/Logo';
 import { useMenu } from '../../hooks/useMenu';
 import { getCategoryRoute } from '@/app/shared/utils/getCategoryRoute';
 import { SELLER_PANEL_URL } from '@/app/shared/site';
+import { FooterCare, FooterCompanyLine, CookieSettingsButton } from '../legal/BusinessInfo';
 
 // Only promises the site actually keeps: delivery type comes from the
 // seller's zone, returns follow the live policy, and every order has a status page.
@@ -40,9 +41,13 @@ const ACCOUNT_LINKS = [
 ];
 
 const POLICY_LINKS = [
-  { label: 'Help & FAQs', href: '/help' },
+  { label: 'Terms of use', href: '/policies/terms' },
+  { label: 'Privacy policy', href: '/policies/privacy' },
+  { label: 'Cookie policy', href: '/policies/cookies' },
   { label: 'Cancellation, return & refund policy', href: '/policies/returns' },
   { label: 'Shipping & delivery policy', href: '/policies/shipping' },
+  { label: 'Grievance redressal', href: '/policies/grievance' },
+  { label: 'All policies', href: '/policies' },
 ];
 
 const linkClass = 'text-xs text-gray-500 hover:text-brand transition-colors';
@@ -129,6 +134,7 @@ const Footer = () => {
             <p className="text-xs text-gray-500 leading-relaxed">
               Your local marketplace for fast delivery of everyday essentials and more.
             </p>
+            <FooterCare />
           </div>
 
           {/* Shop */}
@@ -168,13 +174,17 @@ const Footer = () => {
       {/* ── Bottom bar ────────────────────────────────────────────────── */}
       <div className="border-t border-gray-100">
         <div className="w-full px-4 lg:px-6 py-4 flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p className="text-[11px] text-gray-400 text-center sm:text-left">
-            © {new Date().getFullYear()} Oykloom. All rights reserved.
-          </p>
+          <div className="text-center sm:text-left">
+            <p className="text-[11px] text-gray-400">
+              © {new Date().getFullYear()} Oykloom. All rights reserved.
+            </p>
+            <FooterCompanyLine />
+          </div>
           <nav aria-label="Policies" className="flex flex-wrap justify-center gap-x-4 gap-y-1">
             {POLICY_LINKS.map(({ label, href }) => (
               <Link key={href} href={href} className="text-[11px] text-gray-500 hover:text-brand">{label}</Link>
             ))}
+            <CookieSettingsButton className="text-[11px] text-gray-500 hover:text-brand" />
           </nav>
         </div>
       </div>

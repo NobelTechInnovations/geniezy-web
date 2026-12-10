@@ -57,13 +57,13 @@ const MobileBottomNav = () => {
             key={label}
             href={href}
             className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium ${
-              active ? 'text-[#004bad]' : 'text-gray-500'
+              active ? 'text-brand' : 'text-gray-500'
             }`}
           >
             <span className="relative">
               <Icon className="w-5 h-5" />
               {badge > 0 && (
-                <span className="absolute -top-1.5 -right-2 bg-[#004bad] text-white rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center text-[9px] leading-none">
+                <span className="absolute -top-1.5 -right-2 bg-brand text-white rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center text-[9px] leading-none">
                   {badge}
                 </span>
               )}

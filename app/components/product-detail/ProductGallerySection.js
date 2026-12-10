@@ -60,7 +60,7 @@ const ProductGallerySection = ({ selectedImage, setSelectedImage, productData })
       aria-label={`Photo ${i + 1} of ${count}`}
       aria-current={selectedImage === i ? 'true' : undefined}
       className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 bg-white transition-colors ${className}
-        ${selectedImage === i ? 'border-brand shadow-[0_0_0_3px_rgba(0,75,173,0.12)]' : 'border-gray-200 hover:border-gray-400'}`}
+        ${selectedImage === i ? 'border-brand shadow-[0_0_0_3px_rgba(215,25,32,0.12)]' : 'border-gray-200 hover:border-gray-400'}`}
     >
       <S3Image src={img} alt="" className="h-full w-full object-contain" />
     </button>

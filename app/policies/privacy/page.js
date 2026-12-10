@@ -1,0 +1,121 @@
+import { PolicyPage, H2, H3, P, List, A, Contents } from '../_components/Policy';
+import { LegalName, GrievanceOfficer, CompanyDetails, CookieSettingsButton } from '../../components/legal/BusinessInfo';
+
+export const metadata = {
+  title: 'Privacy policy',
+  description: 'What personal data Oykloom collects, why, who it is shared with, how long it is kept and your rights.',
+};
+
+const SECTIONS = [
+  ['who', 'Who we are'],
+  ['collect', 'What we collect'],
+  ['use', 'Why we use it'],
+  ['share', 'Who we share it with'],
+  ['sellers', 'Sellers and delivery partners'],
+  ['keep', 'How long we keep it'],
+  ['rights', 'Your rights'],
+  ['security', 'Security'],
+  ['children', 'Children'],
+  ['changes', 'Changes'],
+  ['contact', 'Contact'],
+];
+
+export default function PrivacyPage() {
+  return (
+    <PolicyPage title="Privacy policy" intro="This policy explains what personal data Oykloom handles when you shop, sell or deliver with us, and the choices you have.">
+      <Contents items={SECTIONS} />
+
+      <H2 id="who">1. Who we are</H2>
+      <P>
+        <LegalName /> runs Oykloom and decides how your personal data is used for the purposes below. Under the Digital Personal Data Protection
+        Act, 2023 we are the data fiduciary. Questions and requests go to our grievance officer (see <a href="#contact" className="font-medium text-brand hover:underline">Contact</a>).
+      </P>
+
+      <H2 id="collect">2. What we collect</H2>
+      <List>
+        <li><strong>Account:</strong> your mobile number, your name, and your email if you add it.</li>
+        <li><strong>Addresses and location:</strong> the delivery addresses you save and the delivery location you choose. We use your device’s location only when you ask us to and allow it in your browser.</li>
+        <li><strong>Orders:</strong> what you bought, amounts, delivery status, cancellations, returns and refunds, and the photo the delivery partner takes when handing over a parcel.</li>
+        <li><strong>Payments:</strong> the payment method type and PayU’s payment reference and status. Card, UPI and bank details are entered on PayU’s page; we do not receive them.</li>
+        <li><strong>What you write:</strong> reviews, return reasons and messages to customer care.</li>
+        <li><strong>Cart and wishlist.</strong></li>
+        <li><strong>Only if you allow personalisation:</strong> a random visitor ID, the products and categories you view, your searches, and what you click and add to your cart. See the <A href="/policies/cookies">cookie policy</A>.</li>
+        <li><strong>Technical:</strong> IP address and browser details in our server logs, to keep the service secure.</li>
+      </List>
+
+      <H2 id="use">3. Why we use it</H2>
+      <List>
+        <li>To create your account and sign you in (we send login codes by WhatsApp or SMS).</li>
+        <li>To take, deliver and support your orders, including returns and refunds.</li>
+        <li>To answer customer care requests and complaints.</li>
+        <li>To prevent fraud and misuse, for example counting each sponsored-product click once.</li>
+        <li>To keep tax and accounting records and to meet other legal duties.</li>
+        <li>With your consent, to show “Recently viewed” and suggestions based on what you looked at.</li>
+        <li>We count how often each product is bought, across all shoppers, to show bestsellers and “customers also bought”. These counts do not identify you.</li>
+      </List>
+      <P>
+        We do not sell your personal data. Sponsored products are chosen from the page you are on (your search, the category or your cart),
+        not from a profile of you.
+      </P>
+
+      <H2 id="share">4. Who we share it with</H2>
+      <List>
+        <li><strong>The seller of your order:</strong> your name, phone number, delivery address and the items, so they can pack and ship it.</li>
+        <li><strong>Delivery partners:</strong> your name, phone number, address and the delivery code.</li>
+        <li><strong>PayU</strong>, our payment partner, for online payments and refunds.</li>
+        <li><strong>Messaging providers</strong> that deliver login codes and order updates by WhatsApp, SMS or email.</li>
+        <li><strong>Cloud hosting and storage providers</strong> that run our servers.</li>
+        <li><strong>Government authorities</strong>, when the law requires it.</li>
+      </List>
+      <P>Providers that handle data for us may use it only to do that work for us.</P>
+
+      <H2 id="sellers">5. Sellers and delivery partners</H2>
+      <H3>Sellers</H3>
+      <List>
+        <li>We collect business details (name, address, GSTIN or PAN), verification documents, bank details for payouts, and the products, photos and prices you list.</li>
+        <li>Your shop name is shown to shoppers on your products.</li>
+        <li>When you use “Fill with AI”, the product photo and the text you typed are sent to our AI provider to draft the listing. Shoppers’ data is never sent to AI providers.</li>
+      </List>
+      <H3>Delivery partners</H3>
+      <List>
+        <li>We collect your phone number, identity documents (such as PAN), driving licence, vehicle and insurance details, bank details for payouts, an emergency contact, your location while you are online in the delivery app, and the orders you carry with their delivery photos and codes.</li>
+      </List>
+
+      <H2 id="keep">6. How long we keep it</H2>
+      <List>
+        <li>Account details, for as long as your account is open.</li>
+        <li>Orders, invoices and payment records, for as long as tax and accounting laws require.</li>
+        <li>Personalisation data, until you turn personalisation off. Turning it off deletes the visitor ID and viewing history on your device and the views, searches and clicks we hold for that ID (and for your account, if you are signed in).</li>
+        <li>Server logs, for a short time, for security.</li>
+      </List>
+
+      <H2 id="rights">7. Your rights</H2>
+      <List>
+        <li>Ask for a summary of the personal data we hold about you and how we use it.</li>
+        <li>Correct, complete or update it. Most of it you can change yourself on your account page.</li>
+        <li>Ask us to erase it once it is no longer needed. We keep what the law makes us keep, such as tax records.</li>
+        <li>Withdraw consent for personalisation at any time: <CookieSettingsButton className="font-medium text-brand hover:underline">open cookie settings</CookieSettingsButton>. This does not affect what was done before.</li>
+        <li>Nominate someone to use these rights for you if you die or cannot act yourself.</li>
+        <li>Complain to our grievance officer. If you are not satisfied with the answer, you may complain to the Data Protection Board of India.</li>
+      </List>
+      <P>Write from the phone number or email on your account so we can check it is you.</P>
+
+      <H2 id="security">8. Security</H2>
+      <P>
+        The site uses HTTPS, sign-in is by one-time code, payment keys are stored encrypted, and only staff who need personal data can see it.
+        No system is perfectly secure; if a breach affects your data, we will tell you and the authorities as the law requires.
+      </P>
+
+      <H2 id="children">9. Children</H2>
+      <P>You must be 18 or older to use Oykloom. We do not knowingly collect children’s personal data; if you think we have, tell us and we will delete it.</P>
+
+      <H2 id="changes">10. Changes</H2>
+      <P>We may update this policy. The date at the top shows the latest version, and we announce important changes on the site.</P>
+
+      <H2 id="contact">11. Contact</H2>
+      <P>For privacy questions and requests, write to our grievance officer:</P>
+      <GrievanceOfficer />
+      <CompanyDetails />
+    </PolicyPage>
+  );
+}

@@ -2,6 +2,9 @@
 
 import Link from 'next/link';
 import { FiTag } from 'react-icons/fi';
+import { BsArrowCounterclockwise, BsTruck, BsLightningCharge, BsCashCoin, BsShieldLock } from 'react-icons/bs';
+import { reviewApi } from '@/app/redux/services/apiService';
+import { Stars } from './ProductReviews';
 import useOrderPolicy, { returnLabel } from '@/app/hooks/useOrderPolicy';
 import { formatRupees } from '../../shared/utils/priceFormat';
 import { useEffect, useState } from 'react';
@@ -32,7 +35,46 @@ function offersFor(productData, { methods, policy }) {
   return out;
 }
 
-const ProductInfoSection = ({ productData, onVariationSelect }) => {
+/** The services this product really has, as a row of icons (returns, delivery, ways to pay). */
+function servicesFor(productData, { methods, policy }) {
+  const out = [];
+  if (policy) {
+    out.push({ Icon: BsArrowCounterclockwise, label: productData.sameDayOnly ? 'Return if damaged' : `${policy.return_window_days}-day returns`, href: '/policies/returns' });
+  }
+  if (productData.deliveryType === 'same_day') out.push({ Icon: BsLightningCharge, label: 'Delivery today' });
+  else out.push({ Icon: BsTruck, label: 'Oykloom delivery', href: '/policies/shipping' });
+  if (methods?.cod) out.push({ Icon: BsCashCoin, label: 'Pay on delivery' });
+  if (methods?.payu) out.push({ Icon: BsShieldLock, label: 'Secure payment' });
+  return out;
+}
+
+/** The seller's own bullet lines ("• …") from the description; nothing made up. */
+function aboutItem(description) {
+  return String(description || '')
+    .replace(/<\/(p|li|div)>|<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]*>/g, '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => /^[•\-*]\s+\S/.test(line))
+    .map((line) => line.replace(/^[•\-*]\s+/, ''))
+    .slice(0, 8);
+}
+
+/** { count, average } for the product, or null while loading or when reviews can't be read. */
+function useRatingSummary(productId) {
+  const [summary, setSummary] = useState(null);
+  useEffect(() => {
+    if (!productId) return undefined;
+    let alive = true;
+    reviewApi.list(productId, { page: 1 })
+      .then((r) => { if (alive) setSummary(r?.data?.summary || null); })
+      .catch(() => { if (alive) setSummary(null); });
+    return () => { alive = false; };
+  }, [productId]);
+  return summary;
+}
+
+const ProductInfoSection = ({ productData, productId, onVariationSelect }) => {
   const variations = productData.type === 'variable' ? productData.variations || [] : [];
   const [selectedVariation, setSelectedVariation] = useState(productData.selected_combination || null);
   const policy = useOrderPolicy();
@@ -65,6 +107,9 @@ const ProductInfoSection = ({ productData, onVariationSelect }) => {
     return () => { alive = false; };
   }, []);
   const offers = offersFor(productData, { methods, policy });
+  const services = servicesFor(productData, { methods, policy });
+  const about = aboutItem(productData.description);
+  const rating = useRatingSummary(productId);
 
   return (
     <div className="flex flex-col gap-4">
@@ -77,6 +122,15 @@ const ProductInfoSection = ({ productData, onVariationSelect }) => {
             Brand: <span className="font-semibold text-gray-700">{productData.brand}</span>
           </p>
         )}
+        {rating?.count > 0 ? (
+          <a href="#pdp-reviews" className="mt-1.5 inline-flex items-center gap-2 text-sm group">
+            <span className="font-semibold text-gray-900">{rating.average.toFixed(1)}</span>
+            <Stars value={rating.average} className="text-sm" />
+            <span className="text-brand group-hover:underline">{rating.count} rating{rating.count === 1 ? '' : 's'}</span>
+          </a>
+        ) : rating ? (
+          <p className="mt-1.5 text-sm text-gray-500">No ratings yet</p>
+        ) : null}
       </div>
 
       {/* Price: the saving, the price, then the M.R.P. */}
@@ -124,7 +178,7 @@ const ProductInfoSection = ({ productData, onVariationSelect }) => {
                 onClick={() => handleVariationSelect(variation)}
                 className={`border-2 rounded-xl p-2 transition-all flex flex-col items-start gap-1.5
                   ${isVariationSelected(variation)
-                    ? 'border-brand bg-brand/5 shadow-[0_0_0_3px_rgba(0,75,173,0.1)]'
+                    ? 'border-brand bg-brand/5 shadow-[0_0_0_3px_rgba(215,25,32,0.1)]'
                     : 'border-gray-200 hover:border-gray-300 bg-white'
                   }`}
               >
@@ -155,6 +209,41 @@ const ProductInfoSection = ({ productData, onVariationSelect }) => {
             ))}
           </div>
         </div>
+      )}
+
+      {/* Services: returns, delivery, ways to pay */}
+      {services.length > 0 && (
+        <ul aria-label="Services" className="grid grid-cols-4 gap-2 border-t border-gray-200 pt-3">
+          {services.map(({ Icon, label, href }) => {
+            const inner = (
+              <>
+                <span className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-soft text-brand">
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <span className="text-[12px] leading-tight text-gray-700">{label}</span>
+              </>
+            );
+            return (
+              <li key={label}>
+                {href ? (
+                  <Link href={href} className="flex flex-col items-center gap-1.5 text-center hover:[&>span:last-child]:text-brand">{inner}</Link>
+                ) : (
+                  <div className="flex flex-col items-center gap-1.5 text-center">{inner}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {/* About this item: the seller's own bullet points */}
+      {about.length > 0 && (
+        <section aria-labelledby="pdp-about" className="border-t border-gray-200 pt-3">
+          <h2 id="pdp-about" className="text-[15px] font-bold text-gray-900">About this item</h2>
+          <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-gray-700 marker:text-gray-400">
+            {about.map((line, i) => <li key={i}>{line}</li>)}
+          </ul>
+        </section>
       )}
 
       {/* Key highlights */}

@@ -128,7 +128,7 @@ const SideDrawer = ({ isOpen, onClose, cartItems }) => {
             <Link
               href="/cart"
               onClick={onClose}
-              className="block w-full text-center bg-[#004bad] hover:bg-blue-700 text-white text-sm font-semibold py-2.5 rounded-lg transition-colors"
+              className="block w-full text-center bg-brand hover:bg-blue-700 text-white text-sm font-semibold py-2.5 rounded-lg transition-colors"
             >
               View Cart &amp; Checkout
             </Link>

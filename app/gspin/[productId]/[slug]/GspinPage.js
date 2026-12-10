@@ -26,6 +26,7 @@ import ProductSkeleton from '@/app/components/product-detail/ProductSkeleton';
 import { wishlistApi } from '@/app/redux/services/apiService';
 import { useToast } from '@/app/components/ui/Toast';
 import { loginUrl } from '@/app/services/session';
+import useOrderPolicy, { returnLabel } from '@/app/hooks/useOrderPolicy';
 
 
 
@@ -44,6 +45,7 @@ const ProductPage = ({ params }) => {
   const [cartItems, setCartItems] = useState([]);
   const [cartMessage, setCartMessage] = useState({ show: false, type: '', message: '' });
   const [isWishlisted, setIsWishlisted] = useState(false);
+  const policy = useOrderPolicy();
 
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -414,6 +416,30 @@ const ProductPage = ({ params }) => {
   const categoryChain = productData.categoryPath.filter((c) => c && c._id && c.name);
   const leafCategory = categoryChain[categoryChain.length - 1] || null;
   const parentCategory = categoryChain.length >= 2 ? categoryChain[categoryChain.length - 2] : null;
+  const sellerName = productData.seller?.businessName || productData.seller?.name || 'Marketplace seller';
+
+  // Product details: the category's specifications, then what the seller entered, once each.
+  const detailRows = [];
+  const seenDetail = new Set();
+  const addDetail = (k, v) => {
+    const key = String(k ?? '').trim();
+    const value = String(v ?? '').trim();
+    if (!key || !value || seenDetail.has(key.toLowerCase())) return;
+    seenDetail.add(key.toLowerCase());
+    detailRows.push([key, value]);
+  };
+  Object.entries(productData.specifications).forEach(([k, v]) => addDetail(k, v));
+  productData.details.forEach(([k, v]) => addDetail(k, v));
+  if (leafCategory) addDetail('Category', leafCategory.name);
+  addDetail('Sold by', sellerName);
+
+  const returnsRule = returnLabel(policy, productData.sameDayOnly);
+  const returnsText = returnsRule ? `${returnsRule}. Start a return from My orders.` : 'Start a return from My orders after delivery.';
+  const deliveryText = productData.deliveryType === 'same_day'
+    ? 'Delivered today from a store near you when you order in time.'
+    : productData.deliveryType === 'standard'
+      ? 'Standard delivery through Oykloom. The delivery charge is shown in your cart and at checkout.'
+      : 'Set your delivery location to see delivery for your area.';
 
   return (
     <main className="flex flex-col min-h-screen bg-gray-50">
@@ -449,6 +475,7 @@ const ProductPage = ({ params }) => {
           <div className="lg:col-span-4">
             <ProductInfoSection
               productData={productData}
+              productId={gspin}
               onVariationSelect={handleVariationSelectInPage}
             />
           </div>
@@ -486,42 +513,41 @@ const ProductPage = ({ params }) => {
           </section>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {Object.keys(productData.specifications).length > 0 && (
-            <section className="bg-white overflow-hidden" aria-labelledby="pdp-specs">
-              <div className="px-5 py-4 border-b border-gray-100">
-                <h2 id="pdp-specs" className="text-base font-bold text-gray-900">Specifications</h2>
-              </div>
-              <dl>
-                {Object.entries(productData.specifications).map(([key, value], i) => (
-                  <div key={key} className={`grid grid-cols-5 gap-3 px-5 py-2.5 ${i % 2 === 0 ? 'bg-gray-50' : 'bg-white'}`}>
-                    <dt className="col-span-2 text-sm text-gray-500">{key}</dt>
-                    <dd className="col-span-3 text-sm text-gray-900">{value}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-          )}
-
-          {productData.details.length > 0 && (
-            <section className="bg-white overflow-hidden" aria-labelledby="pdp-details">
-              <div className="px-5 py-4 border-b border-gray-100">
-                <h2 id="pdp-details" className="text-base font-bold text-gray-900">Product information</h2>
-              </div>
-              <dl>
-                {productData.details.map(([key, value], i) => (
-                  <div key={key} className={`grid grid-cols-5 gap-3 px-5 py-2.5 ${i % 2 === 0 ? 'bg-gray-50' : 'bg-white'}`}>
-                    <dt className="col-span-2 text-sm text-gray-500">{key}</dt>
-                    <dd className="col-span-3 text-sm text-gray-900 break-words">{value}</dd>
-                  </div>
-                ))}
-                <div className={`grid grid-cols-5 gap-3 px-5 py-2.5 ${productData.details.length % 2 === 0 ? 'bg-gray-50' : 'bg-white'}`}>
-                  <dt className="col-span-2 text-sm text-gray-500">Sold by</dt>
-                  <dd className="col-span-3 text-sm text-gray-900">{productData.seller?.businessName || productData.seller?.name || 'Marketplace seller'}</dd>
+        {detailRows.length > 0 && (
+          <section className="bg-white overflow-hidden" aria-labelledby="pdp-specs">
+            <div className="px-5 py-4 border-b border-gray-100">
+              <h2 id="pdp-specs" className="text-base font-bold text-gray-900">Product details</h2>
+            </div>
+            <dl className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-10 px-5 pb-2">
+              {detailRows.map(([key, value]) => (
+                <div key={key} className="grid grid-cols-5 gap-3 py-2.5 border-b border-gray-100">
+                  <dt className="col-span-2 text-sm text-gray-500">{key}</dt>
+                  <dd className="col-span-3 text-sm text-gray-900 break-words">{value}</dd>
                 </div>
-              </dl>
-            </section>
-          )}
+              ))}
+            </dl>
+          </section>
+        )}
+
+        {/* What a buyer checks before ordering: who sells it, returns, delivery */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <section className="bg-white p-5" aria-labelledby="pdp-seller">
+            <h2 id="pdp-seller" className="text-sm font-bold text-gray-900">Sold by</h2>
+            <p className="mt-2 text-sm font-semibold text-gray-900">{sellerName}</p>
+            {productData.seller?.businessAddress && (
+              <p className="mt-1 text-xs leading-relaxed text-gray-500">{productData.seller.businessAddress}</p>
+            )}
+          </section>
+          <section className="bg-white p-5" aria-labelledby="pdp-returns">
+            <h2 id="pdp-returns" className="text-sm font-bold text-gray-900">Returns &amp; refunds</h2>
+            <p className="mt-2 text-sm text-gray-700">{returnsText}</p>
+            <Link href="/policies/returns" className="mt-2 inline-block text-xs font-medium text-brand hover:underline">Read the returns policy</Link>
+          </section>
+          <section className="bg-white p-5" aria-labelledby="pdp-delivery">
+            <h2 id="pdp-delivery" className="text-sm font-bold text-gray-900">Delivery</h2>
+            <p className="mt-2 text-sm text-gray-700">{deliveryText}</p>
+            <Link href="/policies/shipping" className="mt-2 inline-block text-xs font-medium text-brand hover:underline">Delivery charges and times</Link>
+          </section>
         </div>
       </div>
 

@@ -6,7 +6,7 @@ import api from '../redux/services/apiService';
 const EMPTY = { address: '', landmark: '', city: '', state: '', pincode: '', addressType: 'home', isDefault: true };
 
 const inputClass =
-  'w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#004bad] focus:border-transparent';
+  'w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent';
 
 /**
  * New delivery address. Saves to the buyer's account (the server also finds
@@ -86,7 +86,7 @@ export default function AddressForm({ onSaved, onCancel, makeDefault = true }) {
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2" role="radiogroup" aria-label="Address type">
           {['home', 'work', 'other'].map((t) => (
-            <label key={t} className={`text-xs px-3 py-1 rounded-full border cursor-pointer capitalize ${form.addressType === t ? 'border-[#004bad] bg-blue-50 text-[#004bad]' : 'border-gray-200 text-gray-600'}`}>
+            <label key={t} className={`text-xs px-3 py-1 rounded-full border cursor-pointer capitalize ${form.addressType === t ? 'border-brand bg-blue-50 text-brand' : 'border-gray-200 text-gray-600'}`}>
               <input type="radio" name="addressType" value={t} checked={form.addressType === t} onChange={set('addressType')} className="sr-only" />
               {t}
             </label>
@@ -98,7 +98,7 @@ export default function AddressForm({ onSaved, onCancel, makeDefault = true }) {
         </label>
       </div>
       <div className="flex gap-2 pt-1">
-        <button type="submit" disabled={saving} className="bg-[#004bad] text-white px-6 py-2 rounded-full text-sm font-semibold hover:bg-[#003a8c] disabled:opacity-60">
+        <button type="submit" disabled={saving} className="bg-brand text-white px-6 py-2 rounded-full text-sm font-semibold hover:bg-brand-dark disabled:opacity-60">
           {saving ? 'Saving…' : 'Save address'}
         </button>
         {onCancel && (

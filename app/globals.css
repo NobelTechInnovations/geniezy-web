@@ -4,14 +4,13 @@
   --background: #ffffff;
   --foreground: #171717;
 
-  /* Phase 4 (M8): centralized brand tokens. The brand blue was previously
-     hardcoded as the arbitrary-value class bg-[#004bad]/text-[#004bad] in
-     10+ files — new/touched code should use bg-brand/text-brand/border-brand
-     instead so the color lives in exactly one place. Existing untouched
-     files keep their arbitrary-value classes rather than an unbounded
-     rewrite of the whole app. */
-  --color-brand: #004bad;
-  --color-brand-dark: #003a8c;
+  /* Brand tokens: the marketplace red lives here only. Use bg-brand /
+     text-brand / border-brand (and -dark, -soft), never a hex in a class.
+     White text on brand is 5.2:1 and on brand-dark 7:1 (WCAG AA).
+     Blue stays for information notices and order-status tones. */
+  --color-brand: #d71920;
+  --color-brand-dark: #b3141a;
+  --color-brand-soft: #fdeced;
   --radius-card: 0.5rem;
 }
 
@@ -20,6 +19,7 @@
   --color-foreground: var(--foreground);
   --color-brand: var(--color-brand);
   --color-brand-dark: var(--color-brand-dark);
+  --color-brand-soft: var(--color-brand-soft);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

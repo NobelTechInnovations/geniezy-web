@@ -116,7 +116,7 @@ export default function CheckoutShell({ children }) {
           <h2 className="text-lg font-semibold mb-2 text-gray-900">We couldn&apos;t load checkout</h2>
           <p className="text-sm text-gray-600 mb-4">{error}</p>
           <div className="flex justify-center gap-3">
-            <button type="button" onClick={() => window.location.reload()} className="bg-[#004bad] text-white px-5 py-2 rounded-full text-sm font-semibold">Try again</button>
+            <button type="button" onClick={() => window.location.reload()} className="bg-brand text-white px-5 py-2 rounded-full text-sm font-semibold">Try again</button>
             <Link href="/cart" className="px-5 py-2 rounded-full text-sm text-gray-700 border border-gray-200">Back to cart</Link>
           </div>
         </div>

@@ -9,6 +9,7 @@ import { OrderService } from "../services/cart/orderPlaceService";
 import AddressForm from "./AddressForm";
 import Link from "next/link";
 import Dialog from "../components/ui/Dialog";
+import api from "../redux/services/apiService";
 
 const PAYMENT_PROBLEM = {
   failed: 'Your payment didn’t go through. Nothing was charged for this order, and your cart is still here — try again.',
@@ -41,6 +42,23 @@ export default function CheckoutPage() {
     const problem = new URLSearchParams(window.location.search).get('payment');
     if (problem) setError(PAYMENT_PROBLEM[problem] || PAYMENT_PROBLEM.failed);
   }, []);
+
+  // Delivery depends on the address (same-day from a nearby store, otherwise
+  // standard by weight), so the fees are fetched again for the chosen address.
+  const [quote, setQuote] = useState(null);
+  const [quoting, setQuoting] = useState(false);
+  const addressId = selectedAddress?._id || null;
+  useEffect(() => {
+    if (!addressId) { setQuote(null); return undefined; }
+    let alive = true;
+    setQuoting(true);
+    const token = localStorage.getItem('geniezy_token');
+    api.get('/v1/shop/cart/checkout', { params: { address_id: addressId }, headers: { Authorization: `Bearer ${token}` } })
+      .then((r) => { if (alive) setQuote(r.data?.data?.cart || null); })
+      .catch(() => { if (alive) setQuote(null); })
+      .finally(() => { if (alive) setQuoting(false); });
+    return () => { alive = false; };
+  }, [addressId]);
 
   // Normalize checkout data shape to support both older and newer payloads
   const normalized = useMemo(() => {
@@ -84,7 +102,8 @@ export default function CheckoutPage() {
   };
 
   const items = normalized.items || [];
-  const cart = normalized.cart || {};
+  const cart = { ...(normalized.cart || {}), ...(quote || {}) };
+  const deliveryLines = Array.isArray(cart.delivery_quote) ? cart.delivery_quote : [];
   const subtotal = Number(cart.cart_subtotal ?? cart.subtotal ?? 0);
   const platformFee = Number(cart.platform_fee_amount || 0);
   const handlingFee = Number(cart.handling_fee_amount || 0);
@@ -265,10 +284,19 @@ export default function CheckoutPage() {
               <span>−{formatIndianPrice(discount)}</span>
             </div>
           )}
-          <div className="flex justify-between">
-            <span>Delivery fee</span>
-            <span>{deliveryFee ? formatIndianPrice(deliveryFee) : 'Free'}</span>
-          </div>
+          {deliveryLines.length > 1 ? (
+            deliveryLines.map((q, i) => (
+              <div key={q.seller_id || i} className="flex justify-between">
+                <span>{q.delivery_type === 'same_day' ? 'Same-day delivery' : 'Standard delivery'} · shipment {i + 1}</span>
+                <span>{q.fee ? formatIndianPrice(q.fee) : 'Free'}</span>
+              </div>
+            ))
+          ) : (
+            <div className="flex justify-between">
+              <span>{deliveryLines[0]?.delivery_type === 'same_day' ? 'Same-day delivery' : deliveryLines[0] ? 'Standard delivery' : 'Delivery fee'}</span>
+              <span>{quoting ? '…' : deliveryFee ? formatIndianPrice(deliveryFee) : 'Free'}</span>
+            </div>
+          )}
           {platformFee > 0 && (
             <div className="flex justify-between">
               <span>Platform fee</span>

@@ -216,6 +216,12 @@ function LoginForm() {
                   >
                     {loading ? 'Sending OTP…' : 'Continue'}
                   </button>
+                  <p className="text-xs text-center text-gray-500">
+                    By continuing you agree to our{' '}
+                    <Link href="/policies/terms" className="font-medium text-brand hover:underline">Terms of use</Link>
+                    {' '}and{' '}
+                    <Link href="/policies/privacy" className="font-medium text-brand hover:underline">Privacy policy</Link>.
+                  </p>
                 </form>
               ) : (
                 <form onSubmit={handleOtpSubmit} className="flex flex-col gap-3">

@@ -8,12 +8,34 @@ import { cartService } from '@/app/services/cart/cartService';
 import { unitPrice } from '@/app/services/cart/cartLines';
 import { formatIndianPrice } from '../shared/utils/priceFormat';
 import RecommendationRail from '../components/common/RecommendationRail';
+import ProductRow from '../components/common/products/ProductRow';
+import { adApi, eventApi } from '../redux/services/apiService';
+import { getLocationFromLocalStorage } from '../components/common/LocationDropdown';
+import { getAnonymousId } from '../services/browsingHistory/anonymousId';
 import Skeleton from '../components/ui/Skeleton';
 import { useToast } from '../components/ui/Toast';
 import { currentToken, loginUrl } from '../services/session';
 
 const MAX_QTY = 10;
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
+
+/** Sponsored products from the categories in the cart: real seller campaigns, nothing when none run. */
+function CartSponsored({ productIds }) {
+  const key = productIds.join(',');
+  const [ads, setAds] = useState([]);
+  useEffect(() => {
+    let alive = true;
+    const loc = getLocationFromLocalStorage();
+    adApi.cart(key ? key.split(',') : [], { lat: loc?.latitude, lng: loc?.longitude, anonId: getAnonymousId() })
+      .then((list) => { if (alive) setAds(list); });
+    return () => { alive = false; };
+  }, [key]);
+  if (!ads.length) return null;
+  const track = (product) => eventApi.track({
+    eventType: 'product_click', productId: product.product_id, source: 'cart', placement: 'sponsored', anonId: getAnonymousId(),
+  });
+  return <ProductRow title="Sponsored products" subtitle="Paid placements from sellers" products={ads} sponsored onCardClick={track} />;
+}
 
 /** A line's options ("Size", "M") from either cart's shape. */
 const optionPairs = (list) => (Array.isArray(list) ? list : [])
@@ -136,11 +158,13 @@ export default function CartPage() {
   const saved = lines.filter((l) => l.saved);
   const count = active.reduce((n, l) => n + l.quantity, 0);
   const subtotal = active.reduce((n, l) => n + l.price * l.quantity, 0);
+  // Delivery is per seller shipment; until checkout it is worked out for the default address.
+  const deliveryLabel = cart?.delivery_estimated ? 'Delivery (estimate)' : 'Delivery';
   const fees = cart
     ? [
       ['Platform fee', Number(cart.platform_fee_amount) || 0],
       ['Handling fee', Number(cart.handling_fee_amount) || 0],
-      ['Delivery', Number(cart.delivery_fee_amount) || 0],
+      [deliveryLabel, Number(cart.delivery_fee_amount) || 0, true],
     ]
     : null;
   const total = subtotal + (fees ? fees.reduce((n, [, v]) => n + v, 0) : 0);
@@ -304,6 +328,9 @@ export default function CartPage() {
           {active.length > 0 && (
             <RecommendationRail context="cart" cartProductIds={active.map((l) => l.productId).filter(Boolean)} />
           )}
+          {active.length > 0 && (
+            <CartSponsored productIds={[...new Set(active.map((l) => l.productId).filter(Boolean))]} />
+          )}
         </div>
 
         {/* ── Subtotal box ──────────────────────────────────────────────── */}
@@ -315,7 +342,7 @@ export default function CartPage() {
               </p>
               {fees ? (
                 <dl className="mt-3 space-y-1.5 border-t border-gray-200 pt-3 text-[13px] text-gray-700">
-                  {fees.filter(([label, v]) => v > 0 || label === 'Delivery').map(([label, v]) => (
+                  {fees.filter(([, v, always]) => v > 0 || always).map(([label, v]) => (
                     <div key={label} className="flex justify-between">
                       <dt>{label}</dt>
                       <dd className={v === 0 ? 'font-medium text-green-700' : ''}>{v === 0 ? 'Free' : formatIndianPrice(v)}</dd>
@@ -325,6 +352,9 @@ export default function CartPage() {
                     <dt>Order total</dt>
                     <dd>{formatIndianPrice(total)}</dd>
                   </div>
+                  {cart?.delivery_estimated && (
+                    <p className="pt-1 text-[12px] text-gray-500">Delivery is worked out for each seller at checkout: same-day from stores near your address, otherwise standard by weight.</p>
+                  )}
                 </dl>
               ) : (
                 <p className="mt-2 text-[13px] text-gray-600">Delivery and fees are added at checkout.</p>

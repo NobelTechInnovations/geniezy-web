@@ -204,7 +204,7 @@ const LocationDropdown = () => {
             type="button"
             onClick={() => run('detect', detectAndSaveLocation)}
             disabled={!!busy}
-            className="w-full bg-[#004bad] text-white px-3 py-2 rounded-full text-sm font-semibold hover:bg-[#003a8c] disabled:opacity-60"
+            className="w-full bg-brand text-white px-3 py-2 rounded-full text-sm font-semibold hover:bg-brand-dark disabled:opacity-60"
           >
             {busy === 'detect' ? 'Detecting…' : 'Use my current location'}
           </button>
@@ -221,7 +221,7 @@ const LocationDropdown = () => {
               aria-label="Pincode"
               value={pincode}
               onChange={(e) => setPincode(e.target.value.replace(/\D/g, ''))}
-              className="flex-1 min-w-0 border border-gray-300 rounded-md px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#004bad]"
+              className="flex-1 min-w-0 border border-gray-300 rounded-md px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand"
             />
             <button type="submit" disabled={!!busy} className="px-3 py-1.5 rounded-md border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60">
               {busy === 'pincode' ? '…' : 'Apply'}

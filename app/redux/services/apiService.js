@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { getSessionId } from '../../services/browsingHistory/sessionId';
+import { personalisationAllowed } from '../../services/consent';
 import { currentToken, endSession, isPrivatePath, loginUrl } from '../../services/session';
 
 // API Configuration
@@ -15,6 +16,7 @@ const API_CONFIG = {
       recommendations: 'v1/shop/gz/recommendations',
       wishlist: 'v1/shop/gz/wishlist',
       ads: 'v1/shop/gz/ads',
+      site: 'v1/shop/gz/site',
       reviews: 'v1/shop/gz/reviews',
     }
   }
@@ -379,6 +381,15 @@ const guessDeviceType = () => {
 // Sponsored listings: tell the server a sponsored product was opened. Sent
 // with keepalive so it survives the navigation to the product page; the
 // seller is charged for it (at most once per buyer per product per 30 min).
+// Who runs the shop, for the footer and policy pages: legal name, address,
+// GSTIN, customer care and grievance officer (admin ▸ Settings ▸ Business).
+export const siteApi = {
+  get: async (version = 'v1') => {
+    const { data } = await api.get(getVersionedEndpoint(version, 'site', ''));
+    return data?.data || null;
+  },
+};
+
 export const adApi = {
   click: (adToken, anonId) => {
     if (typeof window === 'undefined' || !adToken) return;
@@ -393,6 +404,18 @@ export const adApi = {
       }).catch(() => {});
     } catch {
       // best-effort: never block the buyer
+    }
+  },
+  /** Sponsored listings from the categories of the cart's products: [] when none run (or on any error). */
+  cart: async (productIds, { lat, lng, anonId } = {}, version = 'v1') => {
+    if (!productIds?.length) return [];
+    try {
+      const response = await api.get(getVersionedEndpoint(version, 'ads', 'cart'), {
+        params: { product_ids: productIds.slice(0, 30).join(','), lat, lng, includeOutOfRange: true, anonId },
+      });
+      return response.data?.data?.sponsored || [];
+    } catch {
+      return [];
     }
   },
 };
@@ -418,6 +441,8 @@ export const eventApi = {
    * @param {string} [event.deviceType] - defaults to a viewport-width guess if omitted
    */
   track: async (event, version = 'v1') => {
+    // Behaviour events feed personalisation: sent only after the visitor allows it (cookie banner).
+    if (!personalisationAllowed()) return;
     try {
       const endpoint = getVersionedEndpoint(version, 'events', 'track');
       const payload = {
@@ -430,6 +455,15 @@ export const eventApi = {
       await api.post(endpoint, payload).catch(() => {});
     } catch {
       // swallow — tracking is best-effort only
+    }
+  },
+
+  /** Personalisation turned off: the server deletes this visitor's (and the signed-in buyer's) behaviour events. */
+  forget: async (anonId, version = 'v1') => {
+    try {
+      await api.post(getVersionedEndpoint(version, 'events', 'forget'), { anonId: anonId || null });
+    } catch {
+      // best effort: the events also stop being used once the ID is gone
     }
   },
 };

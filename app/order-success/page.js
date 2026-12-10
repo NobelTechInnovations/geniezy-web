@@ -66,7 +66,7 @@ export default function OrderSuccess() {
       <main className="bg-gray-50 min-h-screen flex items-center justify-center">
         <div className="text-center">
           <p className="text-gray-600 text-sm mb-4">{error}</p>
-          <Link href="/orders" className="text-[#004bad] text-sm hover:underline">
+          <Link href="/orders" className="text-brand text-sm hover:underline">
             View your orders
           </Link>
         </div>
@@ -115,7 +115,7 @@ export default function OrderSuccess() {
             </p>
           )}
           <Link href="/orders">
-            <button className="text-sm text-[#004bad] underline font-semibold">
+            <button className="text-sm text-brand underline font-semibold">
               View Order Details
             </button>
           </Link>
@@ -136,7 +136,7 @@ export default function OrderSuccess() {
               </div>
               <div className="flex flex-wrap items-center gap-2 mb-5">
                 <DeliveryBadge type={order.delivery_type} />
-                <Link href={`/orders/${order._id}`} className="text-xs text-[#004bad] hover:underline">Follow this order</Link>
+                <Link href={`/orders/${order._id}`} className="text-xs text-brand hover:underline">Follow this order</Link>
               </div>
 
               {isCancelled ? (
@@ -150,7 +150,7 @@ export default function OrderSuccess() {
                 <div className="flex items-start justify-between relative">
                   <div className="absolute top-4 left-0 right-0 h-0.5 bg-gray-200" />
                   <div
-                    className="absolute top-4 left-0 h-0.5 bg-[#004bad] transition-all"
+                    className="absolute top-4 left-0 h-0.5 bg-brand transition-all"
                     style={{ width: `${((doneCount - 1) / (ORDER_STEPS.length - 1)) * 100}%` }}
                   />
                   {ORDER_STEPS.map((step, idx) => {
@@ -159,12 +159,12 @@ export default function OrderSuccess() {
                       <div key={step.key} className="flex flex-col items-center z-10 flex-1">
                         <div
                           className={`w-8 h-8 rounded-full flex items-center justify-center border-2 transition-all ${
-                            done ? 'bg-[#004bad] border-[#004bad] text-white' : 'bg-white border-gray-200 text-gray-400'
+                            done ? 'bg-brand border-brand text-white' : 'bg-white border-gray-200 text-gray-400'
                           }`}
                         >
                           {done ? <FiCheckCircle className="text-sm" /> : <span className="text-xs">{idx + 1}</span>}
                         </div>
-                        <p className={`text-xs mt-2 text-center font-medium leading-tight ${done ? 'text-[#004bad]' : 'text-gray-400'}`}>
+                        <p className={`text-xs mt-2 text-center font-medium leading-tight ${done ? 'text-brand' : 'text-gray-400'}`}>
                           {step.label}
                         </p>
                       </div>

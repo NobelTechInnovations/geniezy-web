@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { addBrowsingHistory, getBrowsingHistory, clearBrowsingHistory, updateBrowsingHistory } from '../services/browsingHistory/indexedDB';
 import { getAnonymousId } from '../services/browsingHistory/anonymousId';
+import { personalisationAllowed } from '../services/consent';
 
 export const useBrowsingHistory = () => {
   const [history, setHistory] = useState([]);
@@ -22,6 +23,7 @@ export const useBrowsingHistory = () => {
   }, [loadHistory]);
 
   const addToHistory = useCallback(async (item) => {
+    if (!personalisationAllowed()) return; // "Recently viewed" is kept only with the visitor's OK
     try {
       const anonId = getAnonymousId();
       const historyItem = {

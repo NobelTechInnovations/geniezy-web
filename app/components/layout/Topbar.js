@@ -3,7 +3,7 @@ import { SELLER_PANEL_URL } from '@/app/shared/site';
 
 const Topbar = ({ isScrolled }) => {
   return (
-    <div className={`w-full bg-[#004bad] text-white py-0 sm:py-2 transition-all duration-300 ${isScrolled ? 'h-0 overflow-hidden opacity-0' : 'h-auto opacity-100'}`}>
+    <div className={`w-full bg-brand text-white py-0 sm:py-2 transition-all duration-300 ${isScrolled ? 'h-0 overflow-hidden opacity-0' : 'h-auto opacity-100'}`}>
     {/* This bar is secondary/promotional content that doesn't fit a small
         viewport without wrapping or overflowing; hide it below sm and keep
         it exactly as-is from sm upward (unchanged desktop/tablet look). */}
