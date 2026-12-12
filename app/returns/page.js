@@ -99,7 +99,7 @@ export default function ReturnsPage() {
                         <p className="mt-3 text-sm text-gray-700">
                           {refund?.status === "processed"
                             ? `${rupees(refund.amount)} refunded to ${refundMethodText(refund.method)} on ${shortDate(refund.processed_at)}.`
-                            : refund?.status === "initiated"
+                            : ["initiated", "processing", "failed"].includes(refund?.status)
                               ? `${rupees(refund.amount)} on its way to ${refundMethodText(refund.method)}${refund.expected_by ? `, by ${shortDate(refund.expected_by)}` : ""}.`
                               : stage?.key === "rejected"
                                 ? `The seller did not accept this return${r?.note ? `: ${r.note}` : "."}`

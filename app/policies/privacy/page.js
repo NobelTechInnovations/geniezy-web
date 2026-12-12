@@ -85,8 +85,9 @@ export default function PrivacyPage() {
       <List>
         <li>Account details, for as long as your account is open.</li>
         <li>Orders, invoices and payment records, for as long as tax and accounting laws require.</li>
-        <li>Personalisation data, until you turn personalisation off. Turning it off deletes the visitor ID and viewing history on your device and the views, searches and clicks we hold for that ID (and for your account, if you are signed in).</li>
+        <li>Personalisation data (the products you view, your searches and clicks), for 180 days, after which it is deleted automatically, or sooner if you turn personalisation off. Turning it off deletes the visitor ID and viewing history on your device and the views, searches and clicks we hold for that ID (and for your account, if you are signed in).</li>
         <li>Server logs, for a short time, for security.</li>
+        <li>Complaints you send us and our replies, for as long as consumer protection laws require.</li>
       </List>
 
       <H2 id="rights">7. Your rights</H2>

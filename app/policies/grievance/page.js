@@ -24,6 +24,8 @@ export default function GrievancePage() {
       <P>If customer care has not solved your complaint, or it is about your personal data or content on the site, write to our grievance officer:</P>
       <GrievanceOfficer />
 
+      <P>The quickest way is to <A href="/complaints?new=1">raise a complaint online</A> while signed in: you get a reference number at once and can follow it on the same page.</P>
+
       <H2 id="how">3. What to include</H2>
       <List>
         <li>Your name and the phone number or email on your account.</li>
@@ -33,7 +35,7 @@ export default function GrievancePage() {
 
       <H2 id="timeline">4. What happens next</H2>
       <List>
-        <li>We acknowledge your complaint within 24 hours and give you a reference to follow it up.</li>
+        <li>We acknowledge your complaint within 24 hours and give you a reference to follow it up. A complaint raised online gets its reference straight away; follow it on <A href="/complaints">your complaints page</A>.</li>
         <li>We resolve it within 15 days of receiving it and tell you what we decided and why.</li>
         <li>Where the problem lies with a seller, we take it up with the seller and keep you informed.</li>
       </List>

@@ -196,7 +196,8 @@ const ProductPage = ({ params }) => {
             // marketplace-project-setup memory for the original bug.
             name: data.seller?.name || null,
             businessName: data.seller?.business?.business_name || null,
-            location: data.seller?.business?.location?.coordinates || null,
+            customerCare: data.seller?.customer_care || null,
+            rating: data.seller?.rating || null,
             businessAddress: data.seller?.business?.business_address
               ? [data.seller.business.pincode, data.seller.business.business_address].filter(Boolean).join(' ')
               : null
@@ -536,6 +537,21 @@ const ProductPage = ({ params }) => {
             <p className="mt-2 text-sm font-semibold text-gray-900">{sellerName}</p>
             {productData.seller?.businessAddress && (
               <p className="mt-1 text-xs leading-relaxed text-gray-500">{productData.seller.businessAddress}</p>
+            )}
+            {productData.seller?.rating?.count > 0 ? (
+              <p className="mt-2 text-xs text-gray-700">
+                Seller rating <span className="font-semibold">{productData.seller.rating.average.toFixed(1)} / 5</span> from {productData.seller.rating.count} review{productData.seller.rating.count === 1 ? '' : 's'}
+              </p>
+            ) : (
+              <p className="mt-2 text-xs text-gray-500">No seller rating yet</p>
+            )}
+            {(productData.seller?.customerCare?.phone || productData.seller?.customerCare?.email) && (
+              <p className="mt-1 text-xs text-gray-700">
+                Seller customer care:{' '}
+                {productData.seller.customerCare.phone && <a className="text-brand hover:underline" href={`tel:${productData.seller.customerCare.phone.replace(/[^\d+]/g, '')}`}>{productData.seller.customerCare.phone}</a>}
+                {productData.seller.customerCare.phone && productData.seller.customerCare.email && ' · '}
+                {productData.seller.customerCare.email && <a className="text-brand hover:underline" href={`mailto:${productData.seller.customerCare.email}`}>{productData.seller.customerCare.email}</a>}
+              </p>
             )}
           </section>
           <section className="bg-white p-5" aria-labelledby="pdp-returns">

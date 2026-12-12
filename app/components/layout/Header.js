@@ -172,6 +172,7 @@ const Header = () => {
                       <Link href="/account" className="block px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">Your account</Link>
                       <Link href="/orders" className="block px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">My Orders</Link>
                       <Link href="/returns" className="block px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">Returns &amp; refunds</Link>
+                      <Link href="/complaints" className="block px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">Complaints</Link>
                       <Link href="/wishlist" className="block px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">Wishlist</Link>
                       <div className="border-t border-gray-100 my-1" />
                       <button onClick={handleLogout} className="block w-full text-left px-4 py-2.5 text-sm text-red-500 hover:bg-gray-50">

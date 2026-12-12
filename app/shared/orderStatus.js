@@ -90,7 +90,7 @@ export function returnStage(order) {
   const r = order?.return_request;
   const refund = order?.refund_info;
   if (refund?.status === 'processed') return { key: 'refunded', label: 'Refunded', tone: 'bg-green-100 text-green-700', step: 4 };
-  if (refund?.status === 'initiated') return { key: 'refund_started', label: 'Refund started', tone: 'bg-blue-100 text-blue-700', step: 3 };
+  if (['initiated', 'processing', 'failed'].includes(refund?.status)) return { key: 'refund_started', label: 'Refund started', tone: 'bg-blue-100 text-blue-700', step: 3 };
   if (!r) return null;
   if (r.decision === 'rejected' || order.status === 'return_rejected') return { key: 'rejected', label: 'Return not accepted', tone: 'bg-amber-100 text-amber-800', step: -1 };
   if (r.received_at || order.status === 'returned') return { key: 'received', label: 'Item received by seller', tone: 'bg-blue-100 text-blue-700', step: 2 };

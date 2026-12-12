@@ -18,6 +18,7 @@ const API_CONFIG = {
       ads: 'v1/shop/gz/ads',
       site: 'v1/shop/gz/site',
       reviews: 'v1/shop/gz/reviews',
+      complaints: 'v1/shop/complaints',
     }
   }
 };
@@ -309,6 +310,15 @@ export const productApi = {
 
 // Customer's own order history (auth required — the interceptor above
 // attaches the geniezy_token automatically).
+/** Buyer complaints (grievances): file one, follow it by reference. */
+export const complaintApi = {
+  options: async () => (await api.get(getVersionedEndpoint('v1', 'complaints', 'options'))).data,
+  list: async () => (await api.get(getVersionedEndpoint('v1', 'complaints', ''))).data,
+  get: async (reference) => (await api.get(getVersionedEndpoint('v1', 'complaints', encodeURIComponent(reference)))).data,
+  /** { category, subject, details, order_number? } → { reference, … } */
+  file: async (body) => (await api.post(getVersionedEndpoint('v1', 'complaints', ''), body)).data,
+};
+
 export const orderApi = {
   /**
    * All orders placed by the logged-in customer, newest first. A single

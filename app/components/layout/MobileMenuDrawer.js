@@ -96,6 +96,7 @@ export default function MobileMenuDrawer({ isOpen, onClose, categories = [], loa
           <Link href="/wishlist" onClick={onClose} className="text-sm font-medium text-gray-700 hover:text-brand">My Wishlist</Link>
           <Link href="/orders" onClick={onClose} className="text-sm font-medium text-gray-700 hover:text-brand">Track Your Order</Link>
           <Link href="/returns" onClick={onClose} className="text-sm font-medium text-gray-700 hover:text-brand">Returns &amp; Refunds</Link>
+          <Link href="/complaints" onClick={onClose} className="text-sm font-medium text-gray-700 hover:text-brand">Complaints</Link>
           <Link href="/help" onClick={onClose} className="text-sm font-medium text-gray-700 hover:text-brand">Help &amp; FAQs</Link>
           {SELLER_PANEL_URL && (
             <a href={SELLER_PANEL_URL} className="text-sm font-medium text-gray-700 hover:text-brand">Become a Seller</a>
