@@ -72,11 +72,11 @@ export default function CheckoutShell({ children }) {
 
   if (loading) {
     return (
-      <div className="bg-gray-100 min-h-screen">
+      <div className="bg-canvas min-h-screen">
         <header className="bg-white py-2.5 border-b border-gray-200">
           <div className="max-w-screen-xl mx-auto px-4 flex items-center justify-between">
             <Link href="/" className="mr-5" aria-label="Oykloom home">
-              <Logo className="h-6 w-auto" />
+              <Logo className="h-9 w-auto" />
             </Link>
             <h1 className="text-base sm:text-xl font-semibold">Checkout</h1>
             <Link href={'/cart'}>
@@ -93,14 +93,14 @@ export default function CheckoutShell({ children }) {
             {/* Skeleton loading UI */}
             <div className="w-full lg:flex-1">
               <div className="animate-pulse">
-                <div className="h-32 bg-gray-200 rounded mb-4"></div>
-                <div className="h-64 bg-gray-200 rounded mb-4"></div>
-                <div className="h-96 bg-gray-200 rounded"></div>
+                <div className="h-32 bg-gray-100 rounded-2xl mb-4"></div>
+                <div className="h-64 bg-gray-100 rounded-2xl mb-4"></div>
+                <div className="h-96 bg-gray-100 rounded-2xl"></div>
               </div>
             </div>
             <div className="w-full lg:w-80">
               <div className="animate-pulse">
-                <div className="h-48 bg-gray-200 rounded"></div>
+                <div className="h-48 bg-gray-100 rounded-2xl"></div>
               </div>
             </div>
           </main>
@@ -111,13 +111,13 @@ export default function CheckoutShell({ children }) {
 
   if (error) {
     return (
-      <div className="bg-gray-100 min-h-screen flex items-center justify-center px-4">
-        <div className="text-center bg-white rounded-xl border border-gray-100 shadow-sm p-6 max-w-sm">
+      <div className="bg-canvas min-h-screen flex items-center justify-center px-4">
+        <div className="card text-center p-6 max-w-sm">
           <h2 className="text-lg font-semibold mb-2 text-gray-900">We couldn&apos;t load checkout</h2>
           <p className="text-sm text-gray-600 mb-4">{error}</p>
           <div className="flex justify-center gap-3">
-            <button type="button" onClick={() => window.location.reload()} className="bg-brand text-white px-5 py-2 rounded-full text-sm font-semibold">Try again</button>
-            <Link href="/cart" className="px-5 py-2 rounded-full text-sm text-gray-700 border border-gray-200">Back to cart</Link>
+            <button type="button" onClick={() => window.location.reload()} className="btn px-5 py-2 text-sm">Try again</button>
+            <Link href="/cart" className="btn-plain px-5 py-2 text-sm">Back to cart</Link>
           </div>
         </div>
       </div>
@@ -126,11 +126,11 @@ export default function CheckoutShell({ children }) {
 
   return (
     <CheckoutContext.Provider value={{ checkoutData, addressData, setAddressData }}>
-      <div className="bg-gray-100 min-h-screen">
+      <div className="bg-canvas min-h-screen">
         <header className="bg-white py-2.5 border-b border-gray-200">
           <div className="max-w-screen-xl mx-auto px-4 flex items-center justify-between">
             <Link href="/" className="mr-5" aria-label="Oykloom home">
-              <Logo className="h-6 w-auto" />
+              <Logo className="h-9 w-auto" />
             </Link>
             <h1 className="text-base sm:text-xl font-semibold">Checkout</h1>
             <Link href={'/cart'}>
@@ -148,9 +148,9 @@ export default function CheckoutShell({ children }) {
           </main>
         </div>
 
-        <footer className="mt-10 pb-6 text-center text-sm text-gray-300 p-6 bg-gray-800">
+        <footer className="mt-10 border-t border-gray-200 bg-white p-6 text-center text-sm text-gray-600">
           <p className="mb-2">
-            Questions about delivery or payment? <Link href="/help" className="underline text-white">Help &amp; FAQs</Link>
+            Questions about delivery or payment? <Link href="/help" className="font-medium text-brand underline">Help &amp; FAQs</Link>
           </p>
           <p>© {new Date().getFullYear()} Oykloom</p>
         </footer>

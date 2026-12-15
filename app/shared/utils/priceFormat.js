@@ -7,7 +7,7 @@
  * Examples:
  * formatIndianPrice(1234567.89) => "₹12,34,567.89"
  * formatIndianPrice(1234567.89, false) => "12,34,567.89"
- * formatIndianPrice(1234) => "₹1,234.00"
+ * formatIndianPrice(1234) => "₹1,234"
  */
 export const formatIndianPrice = (amount, showSymbol = true) => {
   try {
@@ -16,20 +16,21 @@ export const formatIndianPrice = (amount, showSymbol = true) => {
     
     // Check if it's a valid number
     if (isNaN(number)) {
-      return showSymbol ? '₹0.00' : '0.00';
+      return showSymbol ? '₹0' : '0';
     }
 
-    // Format the number with Indian locale and currency
+    // Paise only when there are some, as on the product cards
+    const digits = Math.abs(number % 1) < 0.005 ? 0 : 2;
     const formatter = new Intl.NumberFormat('en-IN', {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
+      minimumFractionDigits: digits,
+      maximumFractionDigits: digits,
     });
 
     const formattedNumber = formatter.format(number);
     return showSymbol ? `₹${formattedNumber}` : formattedNumber;
   } catch (error) {
     console.error('Error formatting price:', error);
-    return showSymbol ? '₹0.00' : '0.00';
+    return showSymbol ? '₹0' : '0';
   }
 };
 

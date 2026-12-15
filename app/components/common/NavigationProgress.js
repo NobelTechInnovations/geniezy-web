@@ -87,7 +87,7 @@ export default function NavigationProgress() {
       <div
         style={{
           height: '100%',
-          background: 'linear-gradient(90deg, var(--color-brand), #f05252)',
+          background: 'var(--color-brand)',
           borderRadius: '0 2px 2px 0',
           // running: animate from 0→75% slowly; done: snap to 100% and fade
           width: state === 'running' ? '70%' : '100%',
@@ -96,8 +96,6 @@ export default function NavigationProgress() {
             state === 'running'
               ? 'width 2.5s cubic-bezier(0.1, 0.05, 0, 1)'
               : 'width 0.2s ease, opacity 0.4s ease 0.15s',
-          // Box shadow for a bit of glow
-          boxShadow: '0 0 8px rgba(59, 130, 246, 0.6)',
         }}
       />
     </div>

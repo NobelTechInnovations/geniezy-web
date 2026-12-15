@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getLocationFromLocalStorage } from './LocationDropdown';
+import { getLocationFromLocalStorage } from '../../services/deliveryLocation';
 import LocationGateModal from './LocationGateModal';
 
 // Mounted once around the whole app (see app/layout.js). Renders a

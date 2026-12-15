@@ -17,7 +17,8 @@ const TABS = [
   { key: "cancelled", label: "Cancelled", match: (o) => isStopped(o.status) },
 ];
 
-const chip = "inline-flex min-h-10 items-center gap-1 rounded-full px-4 text-xs font-semibold transition";
+const chip = "inline-flex min-h-10 items-center gap-1 rounded-full px-4 text-[13px] font-medium";
+const action = "min-h-10 gap-1 px-4 text-[13px]";
 
 /** One line on where the order stands, under the items. */
 function statusLine(order) {
@@ -81,7 +82,7 @@ export default function OrdersPage() {
   }, [orders, tab, query]);
 
   return (
-    <main className="bg-gray-50 min-h-screen">
+    <main className="bg-canvas min-h-screen">
       <div className="container mx-auto max-w-4xl px-4 py-6">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
           <h1 className="text-xl font-semibold text-gray-900">Your orders</h1>
@@ -100,10 +101,10 @@ export default function OrdersPage() {
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search by product or order number"
                 aria-label="Search your orders"
-                className="w-full min-h-11 rounded-full border border-gray-300 bg-white pl-10 pr-4 text-base focus:border-brand focus:outline-none focus:ring-2 focus:ring-blue-100"
+                className="field min-h-11 pl-10 pr-4 text-base"
               />
             </div>
-            <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Filter orders">
+            <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="tablist" aria-label="Filter orders">
               {TABS.map((t) => (
                 <button
                   key={t.key}
@@ -124,7 +125,7 @@ export default function OrdersPage() {
         {loading ? (
           <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading orders">
             {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="bg-white rounded-xl border border-gray-100 shadow-sm p-5 animate-pulse">
+              <div key={i} className="card p-5 animate-pulse">
                 <div className="h-4 w-1/3 bg-gray-200 rounded mb-3" />
                 <div className="flex gap-3">
                   <div className="h-16 w-16 bg-gray-200 rounded-lg" />
@@ -137,20 +138,20 @@ export default function OrdersPage() {
             ))}
           </div>
         ) : error ? (
-          <div className="bg-white rounded-xl border border-red-100 shadow-sm p-6 text-center text-red-600 text-sm" role="alert">
+          <div className="card p-6 text-center text-red-600 text-sm" role="alert">
             {error}
           </div>
         ) : orders.length === 0 ? (
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm flex flex-col items-center py-16 text-center">
+          <div className="card flex flex-col items-center py-16 text-center">
             <FiPackage className="text-5xl text-gray-300 mb-4" aria-hidden="true" />
             <h2 className="text-xl font-semibold text-gray-700 mb-2">No orders yet</h2>
             <p className="text-gray-500 text-sm mb-6">When you buy something, you can follow it here.</p>
-            <Link href="/" className="inline-flex min-h-11 items-center bg-brand text-white px-6 rounded-full font-semibold text-sm hover:bg-brand-dark transition">
+            <Link href="/" className="btn min-h-11 px-6 text-sm">
               Start shopping
             </Link>
           </div>
         ) : shown.length === 0 ? (
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-8 text-center">
+          <div className="card p-8 text-center">
             <p className="text-sm text-gray-600">No orders match{query ? ` “${query}”` : " this filter"}.</p>
             <button type="button" onClick={() => { setQuery(""); setTab("all"); }} className="mt-3 min-h-11 text-sm font-medium text-brand hover:underline">
               Show all orders
@@ -164,19 +165,19 @@ export default function OrdersPage() {
               const extra = Math.max(items.length - 1, 0);
               const actions = order.actions || {};
               return (
-                <li key={order._id} className="bg-white rounded-xl border border-gray-100 shadow-sm overflow-hidden">
-                  <div className="flex items-center justify-between gap-3 px-5 py-3 bg-gray-50 border-b border-gray-100">
+                <li key={order._id} className="card overflow-hidden">
+                  <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-gray-200">
                     <dl className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-gray-600">
                       <div className="flex gap-1">
-                        <dt className="text-gray-500 uppercase tracking-wide font-medium">Placed</dt>
+                        <dt className="text-gray-500">Placed</dt>
                         <dd>{shortDate(order.createdAt)}</dd>
                       </div>
                       <div className="flex gap-1">
-                        <dt className="text-gray-500 uppercase tracking-wide font-medium">Total</dt>
+                        <dt className="text-gray-500">Total</dt>
                         <dd>{rupees(order.final_amount)}</dd>
                       </div>
                       <div className="flex gap-1">
-                        <dt className="text-gray-500 uppercase tracking-wide font-medium">Order</dt>
+                        <dt className="text-gray-500">Order</dt>
                         <dd>#{order.order_number}</dd>
                       </div>
                     </dl>
@@ -189,7 +190,7 @@ export default function OrdersPage() {
                     <Link href={`/orders/${order._id}`} className="flex items-start gap-3 flex-1 min-w-0 group">
                       <div className="flex -space-x-3 shrink-0">
                         {items.slice(0, 3).map((it, i) => (
-                          <div key={it._id || i} className="w-16 h-16 rounded-lg bg-white border border-gray-200 overflow-hidden flex items-center justify-center">
+                          <div key={it._id || i} className="w-16 h-16 rounded-xl bg-white border border-gray-200 overflow-hidden flex items-center justify-center">
                             {it.product_instance?.image
                               // eslint-disable-next-line @next/next/no-img-element
                               ? <img src={it.product_instance.image} alt="" className="w-full h-full object-contain" />
@@ -209,21 +210,21 @@ export default function OrdersPage() {
 
                     <div className="flex flex-wrap gap-2 md:justify-end">
                       {actions.can_return && (
-                        <Link href={`/orders/${order._id}?action=return`} className={`${chip} bg-brand text-white hover:bg-brand-dark`}>
+                        <Link href={`/orders/${order._id}?action=return`} className={`btn ${action}`}>
                           <FiRotateCcw aria-hidden="true" /> Return
                         </Link>
                       )}
                       {actions.can_cancel && (
-                        <Link href={`/orders/${order._id}?action=cancel`} className={`${chip} border border-red-300 text-red-700 hover:bg-red-50`}>
+                        <Link href={`/orders/${order._id}?action=cancel`} className={`btn-plain ${action} text-red-700`}>
                           <FiXCircle aria-hidden="true" /> Cancel
                         </Link>
                       )}
                       {order.tracking?.url && (
-                        <a href={order.tracking.url} target="_blank" rel="noopener noreferrer" className={`${chip} border border-gray-300 text-gray-700 hover:bg-gray-50`}>
+                        <a href={order.tracking.url} target="_blank" rel="noopener noreferrer" className={`btn-plain ${action}`}>
                           Track <FiExternalLink aria-hidden="true" />
                         </a>
                       )}
-                      <Link href={`/orders/${order._id}`} className={`${chip} border border-brand text-brand hover:bg-brand hover:text-white`}>
+                      <Link href={`/orders/${order._id}`} className={`btn-plain ${action}`}>
                         Details <FiChevronRight aria-hidden="true" />
                       </Link>
                     </div>

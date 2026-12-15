@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import S3Image from "@/app/shared/utils/S3Image";
 
-const arrow = 'absolute top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-gray-800 shadow-md ring-1 ring-gray-200 hover:bg-white focus-visible:outline-2 focus-visible:outline-brand';
+const arrow = 'absolute top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-800 shadow-md hover:border-gray-300';
 
 /**
  * Product gallery.
@@ -59,8 +59,8 @@ const ProductGallerySection = ({ selectedImage, setSelectedImage, productData })
       onClick={() => setSelectedImage(i)}
       aria-label={`Photo ${i + 1} of ${count}`}
       aria-current={selectedImage === i ? 'true' : undefined}
-      className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border-2 bg-white transition-colors ${className}
-        ${selectedImage === i ? 'border-brand shadow-[0_0_0_3px_rgba(215,25,32,0.12)]' : 'border-gray-200 hover:border-gray-400'}`}
+      className={`h-16 w-16 shrink-0 overflow-hidden rounded-xl border bg-white ${className}
+        ${selectedImage === i ? 'border-brand ring-1 ring-brand' : 'border-gray-200 hover:border-gray-400'}`}
     >
       <S3Image src={img} alt="" className="h-full w-full object-contain" />
     </button>
@@ -69,7 +69,7 @@ const ProductGallerySection = ({ selectedImage, setSelectedImage, productData })
   if (!count) {
     return (
       <div className="lg:col-span-5">
-        <div className="flex aspect-square items-center justify-center bg-gray-50 text-sm text-gray-500">
+        <div className="flex aspect-square items-center justify-center rounded-2xl bg-tile text-sm text-gray-600">
           No photo yet
         </div>
       </div>
@@ -78,7 +78,7 @@ const ProductGallerySection = ({ selectedImage, setSelectedImage, productData })
 
   return (
     <div className="lg:col-span-5">
-      <div className="lg:sticky lg:top-4">
+      <div className="lg:sticky lg:top-[calc(var(--header-h)+16px)]">
         {/* ── Desktop ─────────────────────────────────────────────── */}
         <div className="hidden items-start gap-3 lg:flex">
           {count > 1 && (
@@ -87,7 +87,7 @@ const ProductGallerySection = ({ selectedImage, setSelectedImage, productData })
             </div>
           )}
           <div
-            className="group relative aspect-square flex-1 cursor-zoom-in overflow-hidden bg-white"
+            className="group relative aspect-square flex-1 cursor-zoom-in overflow-hidden rounded-2xl border border-gray-200 bg-white"
             onMouseMove={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
               setZoom({ x: ((e.clientX - r.left) / r.width) * 100, y: ((e.clientY - r.top) / r.height) * 100 });
@@ -113,12 +113,12 @@ const ProductGallerySection = ({ selectedImage, setSelectedImage, productData })
                 <button type="button" onClick={() => go(1)} aria-label="Next photo" className={`${arrow} right-3 opacity-0 group-hover:opacity-100 focus-visible:opacity-100`}>
                   <FiChevronRight className="text-xl" aria-hidden="true" />
                 </button>
-                <span className="absolute bottom-3 right-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white" aria-hidden="true">
+                <span className="absolute bottom-3 right-3 rounded-full bg-gray-900/75 px-2.5 py-1 text-xs font-medium text-white" aria-hidden="true">
                   {selectedImage + 1} / {count}
                 </span>
               </>
             )}
-            {!zoom && <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-white/90 px-2.5 py-1 text-[11px] text-gray-600 shadow-sm" aria-hidden="true">Hover to zoom</span>}
+            {!zoom && <span className="pointer-events-none absolute bottom-3 left-3 rounded-full border border-gray-200 bg-white px-2.5 py-1 text-[11px] text-gray-600" aria-hidden="true">Hover to zoom</span>}
           </div>
         </div>
 
@@ -128,7 +128,7 @@ const ProductGallerySection = ({ selectedImage, setSelectedImage, productData })
             <div
               ref={swipeRef}
               onScroll={onSwipe}
-              className="flex aspect-square snap-x snap-mandatory overflow-x-auto bg-white [scrollbar-width:none]"
+              className="flex aspect-square snap-x snap-mandatory overflow-x-auto rounded-2xl border border-gray-200 bg-white [scrollbar-width:none]"
               aria-label={`${title}: swipe for more photos`}
             >
               {images.map((img, i) => (
@@ -138,7 +138,7 @@ const ProductGallerySection = ({ selectedImage, setSelectedImage, productData })
               ))}
             </div>
             {count > 1 && (
-              <span className="absolute bottom-3 right-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-medium text-white" aria-live="polite">
+              <span className="absolute bottom-3 right-3 rounded-full bg-gray-900/75 px-2.5 py-1 text-xs font-medium text-white" aria-live="polite">
                 {selectedImage + 1} / {count}
               </span>
             )}

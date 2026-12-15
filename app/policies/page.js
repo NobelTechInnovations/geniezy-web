@@ -19,16 +19,16 @@ const POLICIES = [
 
 export default function PoliciesPage() {
   return (
-    <main className="bg-white">
-      <div className="container mx-auto max-w-3xl px-4 py-8 text-gray-700">
-        <h1 className="text-2xl font-bold text-gray-900">Policies</h1>
+    <main className="bg-canvas">
+      <div className="container mx-auto max-w-3xl px-3 py-6 text-gray-700 sm:px-4 sm:py-8">
+        <h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">Policies</h1>
         <p className="mt-2 text-gray-600">The rules for shopping and selling on Oykloom, in plain words.</p>
-        <ul className="mt-6 divide-y divide-gray-200 rounded-lg border border-gray-200">
+        <ul className="card mt-5 divide-y divide-gray-200 overflow-hidden">
           {POLICIES.map((p) => (
             <li key={p.href}>
-              <Link href={p.href} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand">
+              <Link href={p.href} className="flex min-h-16 items-center gap-3 px-4 py-3 hover:bg-brand-faint focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand">
                 <span className="flex-1">
-                  <span className="block font-semibold text-gray-900">{p.title}</span>
+                  <span className="block text-[15px] font-semibold text-gray-900">{p.title}</span>
                   <span className="block text-sm text-gray-600">{p.text}</span>
                 </span>
                 <FiChevronRight aria-hidden="true" className="shrink-0 text-gray-400" />

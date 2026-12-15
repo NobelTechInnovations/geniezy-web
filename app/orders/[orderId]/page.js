@@ -4,7 +4,7 @@ import { useEffect, useState, use } from "react";
 import usePageTitle from "../../hooks/usePageTitle";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FiChevronLeft, FiPackage, FiMapPin, FiCreditCard, FiHelpCircle, FiRotateCcw, FiXCircle } from "react-icons/fi";
+import { FiChevronLeft, FiPackage, FiMapPin, FiCreditCard, FiHelpCircle, FiRotateCcw, FiXCircle, FiMessageSquare } from "react-icons/fi";
 import { orderApi } from "@/app/redux/services/apiService";
 import { ORDER_STEPS, DELIVERY_TYPE, DeliveryBadge, PAYMENT_METHOD, STOPPED_HELP, isStopped, rupees, statusLabel, statusTone, stepIndex, shortDate, dateTime } from "@/app/shared/orderStatus";
 import { TrackingPanel, CancellationPanel, ReturnPanel, RefundPanel } from "@/app/components/orders/OrderPanels";
@@ -13,7 +13,7 @@ import ReturnRequestDialog from "@/app/components/orders/ReturnRequestDialog";
 import { useToast } from "@/app/components/ui/Toast";
 import { loginUrl } from "@/app/services/session";
 
-const pill = "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition";
+const pill = "min-h-11 px-5 text-sm";
 
 export default function OrderDetailPage({ params }) {
   const { orderId } = use(params);
@@ -67,11 +67,11 @@ export default function OrderDetailPage({ params }) {
 
   if (loading) {
     return (
-      <main className="bg-gray-50 min-h-screen">
+      <main className="bg-canvas min-h-screen">
         <div className="container mx-auto max-w-5xl px-4 py-6 animate-pulse" aria-busy="true" aria-label="Loading order">
           <div className="h-4 w-32 bg-gray-200 rounded mb-5" />
-          <div className="h-40 bg-gray-200 rounded-xl mb-5" />
-          <div className="h-32 bg-gray-200 rounded-xl" />
+          <div className="h-40 bg-gray-100 rounded-2xl mb-5" />
+          <div className="h-32 bg-gray-100 rounded-2xl" />
         </div>
       </main>
     );
@@ -79,12 +79,10 @@ export default function OrderDetailPage({ params }) {
 
   if (error || !order) {
     return (
-      <main className="bg-gray-50 min-h-screen flex items-center justify-center">
+      <main className="bg-canvas min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <p className="text-red-600 text-sm mb-4">{error || "Order not found"}</p>
-          <Link href="/orders" className="text-brand text-sm hover:underline">
-            Back to orders
-          </Link>
+          <p role="alert" className="mb-4 text-sm text-red-700">{error || "Order not found"}</p>
+          <Link href="/orders" className="btn-plain min-h-11 px-5 text-sm">Back to orders</Link>
         </div>
       </main>
     );
@@ -115,7 +113,7 @@ export default function OrderDetailPage({ params }) {
   };
 
   return (
-    <main className="bg-gray-50 min-h-screen">
+    <main className="bg-canvas min-h-screen">
       <div className="container mx-auto max-w-5xl px-4 py-6">
         <Link
           href="/orders"
@@ -125,13 +123,11 @@ export default function OrderDetailPage({ params }) {
         </Link>
 
         {/* Header card */}
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm mb-5">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 px-6 py-4 border-b border-gray-100">
+        <div className="card mb-5">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 px-6 py-4 border-b border-gray-200">
             <div>
-              <p className="text-xs text-gray-500 uppercase tracking-wide font-medium mb-0.5">
-                Order number
-              </p>
-              <h1 className="font-bold text-gray-900">#{order.order_number}</h1>
+              <p className="mb-0.5 text-[13px] text-gray-600">Order number</p>
+              <h1 className="text-lg font-semibold text-gray-900">#{order.order_number}</h1>
             </div>
             <div className="text-sm text-gray-500 md:text-right">
               Placed on{" "}
@@ -150,7 +146,7 @@ export default function OrderDetailPage({ params }) {
           </div>
 
           {/* Status stepper */}
-          <div className="px-6 py-6 border-b border-gray-100">
+          <div className="px-6 py-6 border-b border-gray-200">
             {isStopped(order.status) ? (
               <div>
                 <span className={`inline-block text-sm font-semibold px-3 py-1 rounded-full ${statusTone(order.status)}`}>
@@ -167,7 +163,7 @@ export default function OrderDetailPage({ params }) {
                         className={`w-8 h-8 rounded-full flex items-center justify-center border-2 transition-all ${
                           idx <= stepIdx
                             ? "bg-brand border-brand text-white"
-                            : "bg-white border-gray-200 text-gray-400"
+                            : "bg-white border-gray-300 text-gray-500"
                         }`}
                         aria-hidden="true"
                       >
@@ -175,7 +171,7 @@ export default function OrderDetailPage({ params }) {
                       </div>
                       <p
                         className={`text-xs mt-2 font-medium text-center max-w-16 ${
-                          idx <= stepIdx ? "text-brand" : "text-gray-400"
+                          idx <= stepIdx ? "text-brand" : "text-gray-500"
                         }`}
                       >
                         {step.label}
@@ -212,16 +208,19 @@ export default function OrderDetailPage({ params }) {
             </p>
             <div className="flex flex-wrap gap-2">
               {actions.can_cancel && (
-                <button type="button" onClick={() => setDialog("cancel")} className={`${pill} border border-red-300 text-red-700 hover:bg-red-50`}>
+                <button type="button" onClick={() => setDialog("cancel")} className={`btn-plain ${pill} text-red-700`}>
                   <FiXCircle aria-hidden="true" /> Cancel order
                 </button>
               )}
               {actions.can_return && (
-                <button type="button" onClick={() => setDialog("return")} className={`${pill} bg-brand text-white hover:bg-brand-dark`}>
+                <button type="button" onClick={() => setDialog("return")} className={`btn ${pill}`}>
                   <FiRotateCcw aria-hidden="true" /> Return items
                 </button>
               )}
-              <Link href="/help" className={`${pill} border border-gray-300 text-gray-700 hover:bg-gray-50`}>
+              <Link href={`/account/complaints?order=${encodeURIComponent(order.order_number)}`} className={`btn-plain ${pill}`}>
+                <FiMessageSquare aria-hidden="true" /> Report a problem
+              </Link>
+              <Link href="/help" className={`btn-plain ${pill}`}>
                 <FiHelpCircle aria-hidden="true" /> Get help
               </Link>
             </div>
@@ -238,7 +237,7 @@ export default function OrderDetailPage({ params }) {
         {/* Info grid */}
         <div className="grid md:grid-cols-3 gap-4 mb-5">
           {/* Delivery address */}
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+          <div className="card p-5">
             <div className="flex items-center gap-2 mb-3">
               <FiMapPin className="text-brand" aria-hidden="true" />
               <h2 className="font-semibold text-sm text-gray-900">Delivery address</h2>
@@ -258,7 +257,7 @@ export default function OrderDetailPage({ params }) {
           </div>
 
           {/* Payment */}
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+          <div className="card p-5">
             <div className="flex items-center gap-2 mb-3">
               <FiCreditCard className="text-brand" aria-hidden="true" />
               <h2 className="font-semibold text-sm text-gray-900">Payment</h2>
@@ -275,7 +274,7 @@ export default function OrderDetailPage({ params }) {
           </div>
 
           {/* Order overview */}
-          <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
+          <div className="card p-5">
             <div className="flex items-center gap-2 mb-3">
               <FiPackage className="text-brand" aria-hidden="true" />
               <h2 className="font-semibold text-sm text-gray-900">Order summary</h2>
@@ -287,7 +286,7 @@ export default function OrderDetailPage({ params }) {
               </div>
               <div className="flex justify-between">
                 <dt className="text-gray-500">Delivery fee</dt>
-                <dd className={deliveryFee === 0 ? "text-green-700" : ""}>
+                <dd className={deliveryFee === 0 ? "text-brand" : ""}>
                   {deliveryFee === 0 ? "Free" : rupees(deliveryFee)}
                 </dd>
               </div>
@@ -310,12 +309,12 @@ export default function OrderDetailPage({ params }) {
                 </div>
               )}
               {discount > 0 && (
-                <div className="flex justify-between text-green-700">
+                <div className="flex justify-between text-brand">
                   <dt>Discount</dt>
                   <dd>−{rupees(discount)}</dd>
                 </div>
               )}
-              <div className="flex justify-between font-bold text-gray-900 pt-2 border-t border-gray-100 mt-2">
+              <div className="flex justify-between font-semibold text-gray-900 pt-2 border-t border-gray-100 mt-2">
                 <dt>Total</dt>
                 <dd>{rupees(total)}</dd>
               </div>
@@ -324,8 +323,8 @@ export default function OrderDetailPage({ params }) {
         </div>
 
         {/* Product items */}
-        <section className="bg-white rounded-xl border border-gray-100 shadow-sm mb-5" aria-labelledby="items-title">
-          <div className="px-5 py-4 border-b border-gray-100">
+        <section className="card mb-5" aria-labelledby="items-title">
+          <div className="px-5 py-4 border-b border-gray-200">
             <h2 id="items-title" className="font-semibold text-gray-900">Items in this order</h2>
           </div>
           <ul>
@@ -334,10 +333,10 @@ export default function OrderDetailPage({ params }) {
               return (
                 <li
                   key={item._id || idx}
-                  className="flex items-center justify-between gap-4 px-5 py-4 border-b border-gray-50 last:border-b-0"
+                  className="flex items-center justify-between gap-4 px-5 py-4 border-b border-gray-100 last:border-b-0"
                 >
                   <div className="flex items-center gap-4 min-w-0">
-                    <div className="w-16 h-16 shrink-0 rounded-lg bg-gray-50 flex items-center justify-center border border-gray-100 overflow-hidden">
+                    <div className="w-16 h-16 shrink-0 rounded-xl bg-tile flex items-center justify-center overflow-hidden">
                       {item.product_instance?.image ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={item.product_instance.image} alt="" className="w-full h-full object-contain" />
@@ -369,8 +368,8 @@ export default function OrderDetailPage({ params }) {
 
         {/* Status updates, newest first */}
         {updates.length > 0 && (
-          <section className="bg-white rounded-xl border border-gray-100 shadow-sm mb-8" aria-labelledby="updates-title">
-            <div className="px-5 py-4 border-b border-gray-100">
+          <section className="card mb-8" aria-labelledby="updates-title">
+            <div className="px-5 py-4 border-b border-gray-200">
               <h2 id="updates-title" className="font-semibold text-gray-900">Updates</h2>
             </div>
             <ol className="px-5 py-3">

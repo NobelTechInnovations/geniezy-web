@@ -1,74 +1,45 @@
-"use client";
-import React from "react";
-
-/**
- * ProductSkeleton
- * Reusable skeleton placeholder for product detail page.
- * Uses Tailwind CSS utility classes and animate-pulse.
- */
+/** Shown while a product loads: the same card and columns as the product page, so nothing jumps. */
+const Bar = ({ className }) => <div className={`rounded-md bg-gray-100 ${className}`} />;
 
 export default function ProductSkeleton() {
   return (
-    <main className="flex flex-col min-h-screen bg-white">
-      <div className="max-w-8xl mx-auto px-2 py-4">
-        <div className="animate-pulse grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Gallery skeleton */}
-          <div className="lg:col-span-5 flex flex-col gap-4">
-            <div className="w-full h-[420px] bg-gray-200 rounded-md border border-gray-100" />
-            <div className="flex gap-3 mt-2">
-              <div className="w-20 h-20 bg-gray-200 rounded-md" />
-              <div className="w-20 h-20 bg-gray-200 rounded-md" />
-              <div className="w-20 h-20 bg-gray-200 rounded-md" />
-              <div className="w-20 h-20 bg-gray-200 rounded-md" />
-              <div className="w-20 h-20 bg-gray-200 rounded-md" />
+    <main className="flex min-h-screen flex-col bg-canvas" aria-busy="true" aria-label="Loading the product">
+      <div className="hidden px-3 pt-3 sm:block sm:px-4 lg:px-6"><Bar className="h-4 w-72" /></div>
+      <div className="w-full animate-pulse py-3 sm:px-4 sm:py-4 lg:px-6">
+        <div className="card grid grid-cols-1 gap-5 rounded-none border-x-0 p-3 sm:rounded-2xl sm:border-x sm:p-5 lg:grid-cols-12 lg:gap-6">
+          <div className="flex flex-col-reverse gap-3 sm:flex-row lg:col-span-5">
+            <div className="flex gap-2 sm:flex-col">
+              {[0, 1, 2, 3].map((i) => <Bar key={i} className="h-14 w-14" />)}
             </div>
+            <Bar className="aspect-square w-full flex-1" />
           </div>
-
-          {/* Info skeleton */}
-          <div className="lg:col-span-4 flex flex-col gap-2">
-            <div className="h-6 w-1/3 bg-gray-200 rounded" />
-            <div className="h-8 w-full bg-gray-200 rounded" />
-            <div className="h-6 w-1/4 bg-gray-200 rounded" />
-            <div className="h-6 w-1/2 bg-gray-200 rounded" />
-            <div className="h-20 w-full bg-gray-200 rounded" />
-            <div className="flex gap-3">
-              <div className="h-10 w-1/2 bg-gray-200 rounded" />
-              <div className="h-10 w-1/3 bg-gray-200 rounded" />
+          <div className="space-y-3 lg:col-span-4">
+            <Bar className="h-4 w-24" />
+            <Bar className="h-6 w-full" />
+            <Bar className="h-6 w-2/3" />
+            <Bar className="h-4 w-40" />
+            <Bar className="mt-5 h-8 w-36" />
+            <div className="flex gap-2 pt-2">
+              <Bar className="h-24 flex-1" />
+              <Bar className="h-24 flex-1" />
             </div>
-            <div className="h-4 w-full bg-gray-200 rounded mt-2" />
-            <div className="h-4 w-5/6 bg-gray-200 rounded" />
+            <Bar className="h-4 w-full" />
+            <Bar className="h-4 w-5/6" />
           </div>
-
-          {/* Buy box skeleton */}
-          <aside className="lg:col-span-3 flex-shrink-0">
-            <div className="bg-white border border-gray-200 rounded-sm shadow-xs p-6">
-              <div className="h-8 w-1/2 bg-gray-200 rounded mb-4" />
-              <div className="h-10 w-full bg-gray-200 rounded mb-3" />
-              <div className="h-10 w-full bg-gray-200 rounded mb-3" />
-              <div className="h-6 w-full bg-gray-200 rounded mb-6" />
-              <div className="h-10 w-full bg-gray-200 rounded" />
-            </div>
-          </aside>
+          <div className="space-y-3 lg:col-span-3">
+            <Bar className="h-8 w-28" />
+            <Bar className="h-4 w-full" />
+            <Bar className="h-4 w-3/4" />
+            <Bar className="h-11 w-full" />
+            <Bar className="h-11 w-full" />
+          </div>
         </div>
       </div>
-
-      {/* Specs skeleton */}
-      <div className="max-w-6xl mx-auto px-4 pb-2">
-        <div className="mt-8 animate-pulse">
-          <div className="h-8 w-48 bg-gray-200 rounded mb-4" />
-          <div className="mb-8 overflow-x-auto">
-            <div className="min-w-full bg-white rounded shadow-sm p-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="h-4 bg-gray-200 rounded" />
-                <div className="h-4 bg-gray-200 rounded" />
-                <div className="h-4 bg-gray-200 rounded" />
-                <div className="h-4 bg-gray-200 rounded" />
-              </div>
-            </div>
-          </div>
-
-          <div className="h-8 w-48 bg-gray-200 rounded mb-4" />
-          <div className="h-40 bg-gray-200 rounded" />
+      <div className="w-full animate-pulse space-y-4 px-3 pb-6 sm:px-4 lg:px-6">
+        <div className="card space-y-3 p-5">
+          <Bar className="h-5 w-40" />
+          <Bar className="h-4 w-full" />
+          <Bar className="h-4 w-5/6" />
         </div>
       </div>
     </main>

@@ -25,7 +25,7 @@ const SECTIONS = [
 
 export default function TermsPage() {
   return (
-    <PolicyPage title="Terms of use" intro="Please read these terms before you shop. By using Oykloom you accept them; if you do not agree, please do not use the site.">
+    <PolicyPage title="Terms of use" updated="15 December 2026" intro="Please read these terms before you shop. By using Oykloom you accept them; if you do not agree, please do not use the site.">
       <Contents items={SECTIONS} />
 
       <H2 id="about">1. About Oykloom</H2>
@@ -80,15 +80,15 @@ export default function TermsPage() {
       <H2 id="ranking">7. How products are ranked</H2>
       <P>Search and category pages are ordered by <strong>Relevance</strong> unless you choose another order. Relevance uses, in this order:</P>
       <List>
-        <li>for a search, how well the product matches the words you typed;</li>
+        <li>for a search, how well the product matches the words you typed. Among close matches, products whose main photo has a plain white background come first, and products that are out of stock come later;</li>
         <li>when you have set a delivery location, whether a nearby shop can deliver it to you the same day;</li>
         <li>whether it is in stock;</li>
-        <li>a popularity score: what shoppers viewed, added to their carts and bought over the last 30 days (recent activity counts more), whether the listing has a photo and a brand, the size of the discount, and a short boost for new listings. Products without a price or stock move down.</li>
+        <li>a popularity score: what shoppers viewed, added to their carts and bought over the last 30 days (recent activity counts more), the ratings buyers gave, whether the listing has a photo, a white background behind its main photo and a brand, the size of the discount, and a short boost for new listings. Products without a price or stock move down.</li>
       </List>
-      <P>You can instead sort by popularity, price, newest, discount or trending, and filter by brand, price, delivery and more.</P>
+      <P>You can instead sort by popularity, price, newest, discount, best sellers, customer rating or trending, and filter by brand, price, delivery and more.</P>
       <P>
         <strong>Sponsored</strong> products are paid placements. They are always labelled Sponsored, are chosen from products that match the page
-        (your search, the category or your cart), the seller’s bid and how often shoppers open the ad, and the seller pays only when a shopper opens one.
+        (your search, the category, the product you are looking at or your cart; on pages like the home page, the departments you visit), the seller’s bid and how often shoppers open the ad, and the seller pays only when a shopper opens one.
         Sellers cannot pay to change where their products appear in ordinary results.
       </P>
 

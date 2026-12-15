@@ -52,7 +52,7 @@ const SECTIONS = [
         a: (
           <p>
             When your cart has items from different shops, each shop packs and sends its own items. You’ll see one order
-            per shop in <Link href="/orders" className="text-brand hover:underline">My Orders</Link>, each with its own status.
+            per shop in <Link href="/orders" className="text-brand hover:underline">Your orders</Link>, each with its own status.
           </p>
         ),
       },
@@ -85,7 +85,7 @@ const SECTIONS = [
         a: (
           <>
             <p>
-              Open <Link href="/orders" className="text-brand hover:underline">My Orders</Link> and choose the order.
+              Open <Link href="/orders" className="text-brand hover:underline">Your orders</Link> and choose the order.
               It shows where your order is:
             </p>
             <p className="mt-2 font-medium text-gray-800">Order placed → Being packed → Packed → On the way → Delivered</p>
@@ -112,7 +112,7 @@ const SECTIONS = [
         q: 'How do I cancel an order?',
         a: (
           <p>
-            Open the order in <Link href="/orders" className="text-brand hover:underline">My Orders</Link> and choose
+            Open the order in <Link href="/orders" className="text-brand hover:underline">Your orders</Link> and choose
             <strong> Cancel order</strong>. You can cancel until the seller packs it; after that, return it once it is delivered.
           </p>
         ),
@@ -180,7 +180,7 @@ const SECTIONS = [
         q: 'How do I save a product for later?',
         a: (
           <p>
-            Sign in and click <strong>Wishlist</strong> (the heart) on the product page. Saved products are in your{' '}
+            Sign in and click <strong>Add to wishlist</strong> (the heart) on the product page. Saved products are in your{' '}
             <Link href="/wishlist" className="text-brand hover:underline">Wishlist</Link>.
           </p>
         ),
@@ -191,10 +191,10 @@ const SECTIONS = [
 
 function Faq({ q, a }) {
   return (
-    <details className="group border-b border-gray-100 last:border-b-0">
+    <details className="group border-b border-gray-200 last:border-b-0">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-sm font-medium text-gray-900 hover:text-brand [&::-webkit-details-marker]:hidden">
         {q}
-        <FiChevronDown className="shrink-0 text-gray-400 transition-transform group-open:rotate-180" aria-hidden="true" />
+        <FiChevronDown className="shrink-0 text-gray-500 transition-transform group-open:rotate-180" aria-hidden="true" />
       </summary>
       <div className="pb-4 text-sm leading-relaxed text-gray-600">{a}</div>
     </details>
@@ -203,24 +203,24 @@ function Faq({ q, a }) {
 
 export default function HelpPage() {
   return (
-    <main className="bg-gray-50 min-h-screen">
+    <main className="bg-canvas min-h-screen">
       <div className="container mx-auto max-w-3xl px-4 py-8">
         <nav aria-label="Breadcrumb" className="text-xs text-gray-500 mb-2">
           <Link href="/" className="hover:text-brand">Home</Link>
           <span className="mx-1.5">/</span>
           <span className="text-gray-700">Help &amp; FAQs</span>
         </nav>
-        <h1 className="text-2xl font-bold text-gray-900">Help &amp; FAQs</h1>
-        <p className="mt-1 text-sm text-gray-500">How delivery, payment, orders and your account work.</p>
+        <h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">Help &amp; FAQs</h1>
+        <p className="mt-1 text-sm text-gray-600">How delivery, payment, orders and your account work.</p>
 
         <div className="mt-5 flex flex-wrap gap-2">
           {SECTIONS.map((s) => (
-            <a key={s.id} href={`#${s.id}`} className="rounded-full border border-gray-200 bg-white px-3 py-1 text-xs text-gray-700 hover:border-brand hover:text-brand">
+            <a key={s.id} href={`#${s.id}`} className="rounded-full border border-gray-300 bg-white px-3 py-1.5 text-xs text-gray-800 hover:border-brand hover:bg-brand-faint hover:text-brand">
               {s.title}
             </a>
           ))}
           {SELLER_PANEL_URL && (
-            <a href="#selling" className="rounded-full border border-gray-200 bg-white px-3 py-1 text-xs text-gray-700 hover:border-brand hover:text-brand">
+            <a href="#selling" className="rounded-full border border-gray-300 bg-white px-3 py-1.5 text-xs text-gray-800 hover:border-brand hover:bg-brand-faint hover:text-brand">
               Selling on Oykloom
             </a>
           )}
@@ -228,28 +228,37 @@ export default function HelpPage() {
 
         {SECTIONS.map((s) => (
           <section key={s.id} id={s.id} className="mt-6 scroll-mt-24">
-            <h2 className="mb-2 text-lg font-semibold text-gray-900">{s.title}</h2>
-            <div className="rounded-xl border border-gray-100 bg-white px-4 shadow-sm">
+            <h2 className="mb-2 text-base font-semibold text-gray-900">{s.title}</h2>
+            <div className="card px-4">
               {s.faqs.map((f) => <Faq key={f.q} {...f} />)}
             </div>
           </section>
         ))}
 
         {SELLER_PANEL_URL && (
-          <section id="selling" className="mt-6 scroll-mt-24 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
+          <section id="selling" className="card mt-6 scroll-mt-24 p-5">
             <h2 className="text-lg font-semibold text-gray-900">Selling on Oykloom</h2>
             <p className="mt-1 text-sm text-gray-600">
               Own a shop? List your products, get orders from buyers near you and manage it all from your seller account.
             </p>
-            <a href={SELLER_PANEL_URL} className="mt-4 inline-block rounded-full bg-brand px-6 py-2 text-sm font-semibold text-white hover:bg-brand-dark">
+            <a href={SELLER_PANEL_URL} className="btn mt-4 px-6 py-2 text-sm">
               Become a seller
             </a>
           </section>
         )}
 
+        <section id="complaint" className="card mt-6 scroll-mt-24 p-5">
+          <h2 className="text-lg font-semibold text-gray-900">Still need help?</h2>
+          <p className="mt-1 text-sm text-gray-600">
+            Raise a complaint and you get a reference number at once. We acknowledge it within 24 hours and decide within 15 days.
+            For a problem with an order, open the order and choose Report a problem.
+          </p>
+          <Link href="/account/complaints?new=1" className="btn mt-4 px-6 py-2 text-sm">Raise a complaint</Link>
+        </section>
+
         <div className="mt-8 flex flex-wrap gap-3 text-sm">
-          <Link href="/orders" className="rounded-full bg-brand px-6 py-2 font-semibold text-white hover:bg-brand-dark">My Orders</Link>
-          <Link href="/categories" className="rounded-full border border-gray-300 px-6 py-2 font-semibold text-gray-700 hover:bg-white">Start shopping</Link>
+          <Link href="/orders" className="btn px-6 py-2">Your orders</Link>
+          <Link href="/categories" className="btn-plain px-6 py-2">Start shopping</Link>
         </div>
       </div>
     </main>

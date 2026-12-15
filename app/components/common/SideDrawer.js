@@ -1,7 +1,7 @@
 import S3Image from '@/app/shared/utils/S3Image';
 import React from 'react';
 import Link from 'next/link';
-import { FiX, FiShoppingCart } from 'react-icons/fi';
+import { FiX, FiPackage, FiShoppingBag } from 'react-icons/fi';
 import { formatIndianPrice } from '@/app/shared/utils/priceFormat';
 
 // Cart transformer returns snake_case: product_details.{ product_name, product_images, product_price }
@@ -51,23 +51,22 @@ const SideDrawer = ({ isOpen, onClose, cartItems }) => {
         />
       )}
 
-      {/* Drawer — wider than the old 120px */}
       <div
-        className={`fixed top-0 right-0 h-full w-80 border-l bg-white shadow-xl transform transition-transform duration-300 ease-in-out z-50 flex flex-col ${
-          isOpen ? 'translate-x-0' : 'translate-x-full'
+        className={`fixed right-0 top-0 z-50 flex h-full w-88 max-w-[92vw] transform flex-col border-l border-gray-200 bg-white shadow-xl transition-[transform,visibility] duration-300 ease-out ${
+          isOpen ? 'visible translate-x-0' : 'invisible translate-x-full'
         }`}
       >
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b">
           <div className="flex items-center gap-2">
-            <FiShoppingCart className="text-gray-700 w-5 h-5" />
+            <FiShoppingBag className="h-5 w-5 text-brand" />
             <span className="font-semibold text-gray-800">
               Cart ({cartItems?.length || 0})
             </span>
           </div>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-700 p-1 rounded"
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100"
             aria-label="Close cart"
           >
             <FiX className="w-5 h-5" />
@@ -77,7 +76,7 @@ const SideDrawer = ({ isOpen, onClose, cartItems }) => {
         {/* Items list */}
         <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4">
           {(!cartItems || cartItems.length === 0) ? (
-            <div className="text-center py-10 text-gray-400 text-sm">
+            <div className="py-10 text-center text-sm text-gray-600">
               Your cart is empty
             </div>
           ) : (
@@ -86,17 +85,16 @@ const SideDrawer = ({ isOpen, onClose, cartItems }) => {
               const qty = item.quantity || 1;
               return (
                 <div key={item.id || item._id || index} className="flex gap-3">
-                  <div className="w-16 h-16 flex-shrink-0 rounded-md overflow-hidden border border-gray-100 bg-gray-50">
+                  <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-gray-200 bg-white p-1">
                     {image ? (
                       <S3Image
                         src={image}
                         alt={name}
-                        className="w-full h-full object-cover"
+                        className="h-full w-full"
+                        objectFit="contain"
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center text-gray-300 text-xl">
-                        📦
-                      </div>
+                      <div className="flex h-full w-full items-center justify-center text-gray-400"><FiPackage className="h-5 w-5" aria-hidden="true" /></div>
                     )}
                   </div>
                   <div className="flex-1 min-w-0">
@@ -108,7 +106,7 @@ const SideDrawer = ({ isOpen, onClose, cartItems }) => {
                         {formatIndianPrice(price)}
                       </span>
                       {qty > 1 && (
-                        <span className="text-xs text-gray-400">× {qty}</span>
+                        <span className="text-xs text-gray-600">× {qty}</span>
                       )}
                     </div>
                   </div>
@@ -128,9 +126,9 @@ const SideDrawer = ({ isOpen, onClose, cartItems }) => {
             <Link
               href="/cart"
               onClick={onClose}
-              className="block w-full text-center bg-brand hover:bg-blue-700 text-white text-sm font-semibold py-2.5 rounded-lg transition-colors"
+              className="btn h-11 w-full text-sm"
             >
-              View Cart &amp; Checkout
+              View cart and check out
             </Link>
           </div>
         )}

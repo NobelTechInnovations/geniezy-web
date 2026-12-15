@@ -8,7 +8,7 @@ import { readConsent, saveConsent, onOpenCookieSettings } from '@/app/services/c
 // runs until the visitor says yes (services/consent.js). Reopened from the
 // footer's "Cookie settings" and the Cookie policy page.
 
-const BTN = 'min-h-11 whitespace-nowrap rounded-lg px-4 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
+const BTN = 'min-h-11 px-4 text-sm';
 
 export default function CookieBanner({ aboveBottomNav = false }) {
   const [open, setOpen] = useState(false);
@@ -55,7 +55,7 @@ export default function CookieBanner({ aboveBottomNav = false }) {
       aria-describedby="cookie-banner-text"
       className={`fixed inset-x-0 z-50 px-3 pb-3 ${aboveBottomNav ? 'bottom-14 md:bottom-0' : 'bottom-0'}`}
     >
-      <div className="mx-auto max-w-4xl rounded-xl border border-gray-200 bg-white p-4 shadow-2xl sm:p-5">
+      <div className="card mx-auto max-w-4xl p-4 shadow-2xl sm:p-5">
         <h2 id="cookie-banner-title" ref={headingRef} tabIndex={-1} className="text-base font-semibold text-gray-900 outline-none">
           Your privacy choices
         </h2>
@@ -69,14 +69,14 @@ export default function CookieBanner({ aboveBottomNav = false }) {
         {choosing && (
           <fieldset className="mt-3 space-y-2">
             <legend className="sr-only">Cookie categories</legend>
-            <div className="flex items-start justify-between gap-4 rounded-lg border border-gray-200 p-3">
+            <div className="flex items-start justify-between gap-4 rounded-xl border border-gray-200 p-3">
               <div>
                 <p className="text-sm font-semibold text-gray-900">Essential</p>
                 <p className="text-xs text-gray-600">Sign-in, cart, delivery location, security and this choice. The shop does not work without them.</p>
               </div>
               <span className="shrink-0 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-600">Always on</span>
             </div>
-            <label className="flex cursor-pointer items-start justify-between gap-4 rounded-lg border border-gray-200 p-3">
+            <label className="flex cursor-pointer items-start justify-between gap-4 rounded-xl border border-gray-200 p-3">
               <span>
                 <span id="cookie-personalisation-title" className="block text-sm font-semibold text-gray-900">Personalisation</span>
                 <span id="cookie-personalisation-text" className="block text-xs text-gray-600">
@@ -90,7 +90,7 @@ export default function CookieBanner({ aboveBottomNav = false }) {
                 aria-labelledby="cookie-personalisation-title"
                 aria-describedby="cookie-personalisation-text"
                 onChange={(e) => setPersonalisation(e.target.checked)}
-                className="mt-1 h-5 w-5 shrink-0 cursor-pointer accent-brand"
+                className="check-premium mt-1"
               />
             </label>
           </fieldset>
@@ -99,10 +99,10 @@ export default function CookieBanner({ aboveBottomNav = false }) {
         <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
           {choosing ? (
             <>
-              <button type="button" onClick={() => decide(true)} className={`${BTN} flex-1 border border-gray-300 text-gray-800 hover:bg-gray-50 sm:flex-none`}>
+              <button type="button" onClick={() => decide(true)} className={`btn-plain ${BTN} flex-1 sm:flex-none`}>
                 Accept all
               </button>
-              <button type="button" onClick={() => decide(personalisation)} className={`${BTN} flex-1 bg-brand text-white hover:bg-brand-dark sm:flex-none`}>
+              <button type="button" onClick={() => decide(personalisation)} className={`btn ${BTN} flex-1 sm:flex-none`}>
                 Save choices
               </button>
             </>
@@ -111,10 +111,10 @@ export default function CookieBanner({ aboveBottomNav = false }) {
               <button type="button" onClick={() => setChoosing(true)} className="order-last min-h-11 w-full px-1 text-sm font-medium text-gray-700 underline underline-offset-2 hover:text-brand sm:order-none sm:mr-auto sm:w-auto">
                 Choose
               </button>
-              <button type="button" onClick={() => decide(false)} className={`${BTN} flex-1 border border-gray-400 text-gray-900 hover:bg-gray-50 sm:flex-none`}>
+              <button type="button" onClick={() => decide(false)} className={`btn-plain ${BTN} flex-1 sm:flex-none`}>
                 Essential only
               </button>
-              <button type="button" onClick={() => decide(true)} className={`${BTN} flex-1 bg-brand text-white hover:bg-brand-dark sm:flex-none`}>
+              <button type="button" onClick={() => decide(true)} className={`btn ${BTN} flex-1 sm:flex-none`}>
                 Accept all
               </button>
             </>

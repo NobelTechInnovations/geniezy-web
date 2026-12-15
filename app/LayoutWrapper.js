@@ -7,6 +7,11 @@ import Footer from "./components/layout/Footer";
 import MobileBottomNav from "./components/layout/MobileBottomNav";
 import NavigationProgress from "./components/common/NavigationProgress";
 import CookieBanner from "./components/legal/CookieBanner";
+import SponsoredSpace from "./components/ads/SponsoredSpace";
+
+// Shopping pages end with a sponsored space above the footer; a buyer's own
+// pages (account, orders, returns, complaints) and the policies carry no ads.
+const SHOPPING = /^\/($|search|gc\/|gspin\/|categories|delivery-now|cart|wishlist|help)/;
 
 export default function LayoutWrapper({ children }) {
   const pathname = usePathname();
@@ -26,6 +31,11 @@ export default function LayoutWrapper({ children }) {
           so the fixed bar never overlaps page content on small screens and
           nothing changes at tablet/desktop widths. */}
       <main className={`flex-grow ${!hasCustomLayout ? 'pb-14 md:pb-0' : ''}`}>{children}</main>
+      {SHOPPING.test(pathname) && (
+        <div className="bg-canvas">
+          <SponsoredSpace key={pathname} space="footer" className="px-3 pb-8 sm:px-4 lg:px-6" />
+        </div>
+      )}
       {!hasCustomLayout && <Footer />}
       {!hasCustomLayout && <MobileBottomNav />}
       {/* Shown on every page, sign-in and checkout too, until the visitor chooses. */}

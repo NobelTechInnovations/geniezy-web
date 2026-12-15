@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { FiCopy, FiCheck, FiTruck, FiRotateCcw, FiXCircle, FiExternalLink } from 'react-icons/fi';
 import { CANCELLED_BY, RETURN_STEPS, dateTime, refundMethodText, returnStage, rupees, shortDate } from '@/app/shared/orderStatus';
 
-const card = 'bg-white rounded-xl border border-gray-100 shadow-sm p-5';
+const card = 'card p-5';
 
 function CopyButton({ text, label }) {
   const [done, setDone] = useState(false);
@@ -16,8 +16,8 @@ function CopyButton({ text, label }) {
     } catch { /* clipboard blocked: the ID is still visible to copy by hand */ }
   };
   return (
-    <button type="button" onClick={copy} className="inline-flex min-h-9 items-center gap-1 rounded-full border border-gray-200 px-3 text-xs font-medium text-gray-700 hover:bg-gray-50" aria-label={label}>
-      {done ? <FiCheck className="text-green-600" aria-hidden="true" /> : <FiCopy aria-hidden="true" />}
+    <button type="button" onClick={copy} className="btn-plain min-h-9 gap-1 px-3 text-xs" aria-label={label}>
+      {done ? <FiCheck className="text-brand" aria-hidden="true" /> : <FiCopy aria-hidden="true" />}
       {done ? 'Copied' : 'Copy'}
     </button>
   );
@@ -49,7 +49,7 @@ export function TrackingPanel({ tracking }) {
         </div>
       </dl>
       {tracking.url && (
-        <a href={tracking.url} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark">
+        <a href={tracking.url} target="_blank" rel="noopener noreferrer" className="btn mt-4 min-h-11 px-5 text-sm">
           Track on courier site <FiExternalLink aria-hidden="true" />
         </a>
       )}
@@ -62,7 +62,7 @@ export function CancellationPanel({ order }) {
   const c = order.cancellation;
   if (order.status !== 'cancelled' || !c) return null;
   return (
-    <section className={`${card} border-red-100`} aria-labelledby="cancel-title">
+    <section className={`${card} border-red-200`} aria-labelledby="cancel-title">
       <h2 id="cancel-title" className="mb-1 flex items-center gap-2 text-sm font-semibold text-gray-900">
         <FiXCircle className="text-red-600" aria-hidden="true" /> {CANCELLED_BY[c.by] || 'This order was cancelled'}
       </h2>
@@ -94,7 +94,7 @@ export function ReturnPanel({ order }) {
           {RETURN_STEPS.map((label, i) => (
             <li key={label} className="flex flex-col gap-1">
               <span className={`h-1.5 rounded-full ${i <= stage.step ? 'bg-brand' : 'bg-gray-200'}`} />
-              <span className={`text-[11px] leading-tight ${i <= stage.step ? 'font-medium text-gray-900' : 'text-gray-400'}`}>
+              <span className={`text-[11px] leading-tight ${i <= stage.step ? 'font-medium text-gray-900' : 'text-gray-500'}`}>
                 {label}
                 {i === stage.step && <span className="sr-only"> (current)</span>}
               </span>
@@ -137,7 +137,7 @@ export function RefundPanel({ refund }) {
   if (!refund?.status) return null;
   const done = refund.status === 'processed';
   return (
-    <section className={`${card} ${done ? 'border-green-100' : 'border-blue-100'}`} aria-labelledby="refund-title">
+    <section className={`${card} ${done ? 'border-brand/30' : 'border-info-200'}`} aria-labelledby="refund-title">
       <h2 id="refund-title" className="mb-1 text-sm font-semibold text-gray-900">
         {done ? `Refunded ${rupees(refund.amount)}` : `Refund of ${rupees(refund.amount)} started`}
       </h2>

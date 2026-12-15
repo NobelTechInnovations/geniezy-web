@@ -7,12 +7,12 @@ import { getCategoryRoute } from '@/app/shared/utils/getCategoryRoute';
 import { splitList, parseAttrPairs, serializeAttrs } from './listingQuery';
 
 const ROW = 'flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2 text-[13.5px] text-gray-700 transition-colors hover:bg-gray-50 has-[:checked]:font-medium has-[:checked]:text-gray-900 lg:min-h-9';
-const INPUT = 'h-9 w-full min-w-0 rounded-lg border border-gray-200 bg-gray-50 text-sm text-gray-900 transition-colors placeholder:text-gray-400 focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/15';
+const INPUT = 'field h-9 min-w-0 text-sm';
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand';
 
 function Section({ title, children, defaultOpen = true, selected = 0 }) {
   return (
-    <details open={defaultOpen} className="group border-b border-gray-100 py-3.5 last:border-b-0">
+    <details open={defaultOpen} className="group border-b border-gray-200 py-3.5 last:border-b-0">
       <summary className={`flex cursor-pointer list-none items-center justify-between gap-2 rounded-md text-[14px] font-semibold text-gray-900 ${FOCUS} [&::-webkit-details-marker]:hidden`}>
         <span className="flex min-w-0 items-center gap-2">
           <span className="truncate">{title}</span>
@@ -28,7 +28,7 @@ function Section({ title, children, defaultOpen = true, selected = 0 }) {
 }
 
 function Count({ n }) {
-  return <span className="ml-auto pl-2 text-[11.5px] tabular-nums text-gray-400">{n}</span>;
+  return <span className="ml-auto pl-2 text-[11.5px] tabular-nums text-gray-500">{n}</span>;
 }
 
 function CheckRow({ label, count, checked, onChange }) {
@@ -53,7 +53,7 @@ function RadioRow({ name, label, count, checked, onChange }) {
 
 function MoreButton({ open, hidden, onClick }) {
   return (
-    <button type="button" onClick={onClick} aria-expanded={open} className={`mt-1 inline-flex items-center gap-1 rounded-md px-2 py-1 text-[13px] font-semibold text-brand transition-colors hover:bg-brand/5 ${FOCUS}`}>
+    <button type="button" onClick={onClick} aria-expanded={open} className={`mt-1 inline-flex items-center gap-1 rounded-md px-2 py-1 text-[13px] font-semibold text-brand transition-colors hover:bg-brand-faint ${FOCUS}`}>
       {open ? 'Show less' : `Show ${hidden} more`}
       <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
     </button>
@@ -101,7 +101,7 @@ function PriceSection({ price, params, navigate }) {
         <Rupee id="price-min" label="Minimum price" value={min} onChange={(e) => setMin(e.target.value.replace(/\D/g, ''))} placeholder={price?.min != null ? String(Math.floor(price.min)) : 'Min'} />
         <span className="text-gray-300" aria-hidden="true">–</span>
         <Rupee id="price-max" label="Maximum price" value={max} onChange={(e) => setMax(e.target.value.replace(/\D/g, ''))} placeholder={price?.max != null ? String(Math.ceil(price.max)) : 'Max'} />
-        <button type="submit" className={`h-9 shrink-0 rounded-lg bg-brand px-3 text-sm font-semibold text-white transition-colors hover:bg-brand-dark ${FOCUS}`}>Go</button>
+        <button type="submit" className="btn h-9 shrink-0 px-3 text-sm">Go</button>
       </form>
     </Section>
   );
@@ -181,7 +181,7 @@ export default function FilterPanel({ mode, data, params, navigate, showCategory
             </Link>
           )}
           <p className="px-2 py-1 text-[13.5px] font-semibold text-brand">{data.category.name}</p>
-          <ul className="ml-3 border-l-2 border-gray-100 pl-1.5">
+          <ul className="ml-3 border-l border-gray-200 pl-1.5">
             {facets.categories.map((c) => (
               <li key={c._id}>
                 <Link href={getCategoryRoute(c)} className={`flex min-h-11 items-center gap-2 rounded-lg px-2 text-[13px] text-gray-700 transition-colors hover:bg-gray-50 hover:text-brand lg:min-h-8 ${FOCUS}`}>

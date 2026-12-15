@@ -4,11 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import HorizontalCategoryList from '../components/delivery/HorizontalCategoryList';
-import ProductRow from '../components/delivery/ProductRow';
+import ProductRow from '../components/common/products/ProductRow';
+import UnderResults from '../components/listing/UnderResults';
+import { noteAds } from '../services/pageAds';
 import ProductCard from '../components/common/products/ProductCard';
 import ProductCardSkeleton from '../components/common/products/ProductCardSkeleton';
 import { categoryApi, eventApi } from '../redux/services/apiService';
-import { getLocationFromLocalStorage, locationLabel } from '../components/common/LocationDropdown';
+import { getLocationFromLocalStorage, locationLabel } from '../services/deliveryLocation';
 import { getAnonymousId } from '../services/browsingHistory/anonymousId';
 import usePageTitle from '../hooks/usePageTitle';
 
@@ -27,24 +29,24 @@ function pathTo(node, id) {
 
 function Shell({ children }) {
   return (
-    <main className="bg-gray-50 min-h-screen">
-      <div className="container mx-auto max-w-6xl px-4 py-6">{children}</div>
+    <main className="bg-canvas min-h-screen">
+      <div className="w-full px-3 py-5 sm:px-4 lg:px-6">{children}</div>
     </main>
   );
 }
 
 function Notice({ title, body, children }) {
   return (
-    <div className="bg-white rounded-xl border border-gray-100 shadow-sm px-6 py-12 text-center">
+    <div className="card px-6 py-12 text-center">
       <h2 className="text-lg font-semibold text-gray-900">{title}</h2>
-      <p className="mt-1 text-sm text-gray-500 max-w-md mx-auto">{body}</p>
+      <p className="mx-auto mt-1 max-w-md text-sm text-gray-600">{body}</p>
       <div className="mt-5 flex flex-wrap justify-center gap-3">{children}</div>
     </div>
   );
 }
 
-const primaryBtn = 'bg-brand text-white px-6 py-2 rounded-full text-sm font-semibold hover:bg-brand-dark';
-const secondaryBtn = 'px-6 py-2 rounded-full text-sm font-semibold border border-gray-300 text-gray-700 hover:bg-gray-50';
+const primaryBtn = 'btn min-h-11 px-6 text-sm';
+const secondaryBtn = 'btn-plain min-h-11 px-6 text-sm';
 
 /**
  * Quick-commerce aisle (Fresh groceries, Food…): the top-level category with
@@ -109,6 +111,7 @@ export default function DeliveryCategoryClient({ slug, title }) {
       .then((res) => {
         if (cancelled) return;
         setResult(res?.data || null);
+        noteAds(res?.data?.sponsored);
         const cat = res?.data?.category;
         if (cat && tracked.current !== String(cat._id)) {
           tracked.current = String(cat._id);
@@ -227,8 +230,8 @@ export default function DeliveryCategoryClient({ slug, title }) {
         </nav>
       )}
 
-      <h1 className="text-2xl font-bold text-gray-900">{(onRoot ? root?.name : current?.name) || title}</h1>
-      <p className="text-sm text-gray-500 mb-4 min-h-5">
+      <h1 className="text-xl font-semibold text-gray-900 sm:text-2xl">{(onRoot ? root?.name : current?.name) || title}</h1>
+      <p className="mb-4 min-h-5 text-sm text-gray-600">
         {place === undefined
           ? null
           : place
@@ -239,7 +242,7 @@ export default function DeliveryCategoryClient({ slug, title }) {
       <HorizontalCategoryList categories={tiles} loading={root === undefined} activeId={activeTile} hrefFor={tileHref} />
 
       {ready && result && (result.has_out_of_range_products || showAll) && (
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <span>
             {showAll
               ? 'Showing standard-delivery products too. They come from shops farther away and take longer to arrive.'
@@ -255,12 +258,12 @@ export default function DeliveryCategoryClient({ slug, title }) {
 
       {!ready ? (
         onRoot ? (
-          <>
-            <ProductRow loading />
-            <ProductRow loading />
-          </>
+          <div className="flex flex-col gap-4">
+            <ProductRow title={title} loading />
+            <ProductRow title={title} loading />
+          </div>
         ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-3 gap-y-6">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 2xl:grid-cols-6">
             {Array.from({ length: 6 }).map((_, i) => <ProductCardSkeleton key={i} />)}
           </div>
         )
@@ -275,8 +278,8 @@ export default function DeliveryCategoryClient({ slug, title }) {
           </Notice>
         )
       ) : onRoot ? (
-        <>
-          <ProductRow title="Sponsored" products={sponsored} onCardClick={trackSponsored} />
+        <div className="flex flex-col gap-4">
+          <ProductRow title={`Popular in ${root.name}`} sponsored products={sponsored} onCardClick={(p, position) => trackSponsored(p, position - 1)} />
           {groups.map((g) => (
             <ProductRow
               key={g.key}
@@ -285,9 +288,9 @@ export default function DeliveryCategoryClient({ slug, title }) {
               products={g.items}
             />
           ))}
-        </>
+        </div>
       ) : (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-x-3 gap-y-6">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 2xl:grid-cols-6">
           {sponsored.map((product, i) => (
             <ProductCard key={`ad-${product._id}-${product.sku || ''}`} product={product} onCardClick={() => trackSponsored(product, i)} />
           ))}
@@ -297,6 +300,9 @@ export default function DeliveryCategoryClient({ slug, title }) {
         </div>
       )}
 
+      {ready && !nothing && (
+        <UnderResults categoryId={currentId} shown={products.slice(0, 48).map((p) => p.product_id)} />
+      )}
     </Shell>
   );
 }

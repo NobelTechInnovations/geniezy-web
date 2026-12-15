@@ -4,22 +4,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play, Zap } from 'lucide-react';
 import S3Image from '@/app/shared/utils/S3Image';
-import { slideHref } from './HeroCarousel';
+import { DEEP_TONES as DEEP, slideHref } from './HeroCarousel';
 
 // Deep tones carry white text (feature and tall tiles); light tints carry dark text (small tiles).
-const DEEP = [
-  'from-[#c81e1e] to-[#7f1d1d]',
-  'from-[#a21caf] to-[#5b1260]',
-  'from-[#0f766e] to-[#0b3f3b]',
-  'from-[#1d4ed8] to-[#172f7a]',
-  'from-[#c2410c] to-[#6e260b]',
-  'from-[#4338ca] to-[#2a2470]',
-  'from-[#047857] to-[#053d2d]',
-  'from-[#be123c] to-[#6d0f2a]',
-];
-const LIGHT = ['bg-[#fff1e0]', 'bg-[#e8f1ff]', 'bg-[#fde9f2]', 'bg-[#e6f6ec]', 'bg-[#efeaff]', 'bg-[#fff6d6]', 'bg-[#e3f4f7]', 'bg-[#f5eee6]'];
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
-const PHOTO = 'h-full w-full transition-transform duration-300 ease-out group-hover:scale-[1.05]';
+const LIGHT = ['bg-[#eef4d3]', 'bg-[#e4efe8]', 'bg-[#f4efe2]', 'bg-[#e6f0f0]', 'bg-[#f1f3ea]'];
+const PHOTO = 'h-full w-full';
 const FEATURE_MS = 5000;
 
 function useReducedMotion() {
@@ -36,7 +25,7 @@ function useReducedMotion() {
 
 function Eyebrow({ tile, className = '' }) {
   return (
-    <p className={`flex items-center gap-1 truncate text-[10.5px] font-semibold uppercase tracking-[0.12em] ${className}`}>
+    <p className={`flex items-center gap-1 truncate text-[12px] font-semibold ${className}`}>
       {tile.same_day_only && <Zap className="h-3 w-3 shrink-0" aria-hidden="true" />}
       <span className="truncate">{tile.department}</span>
     </p>
@@ -96,25 +85,24 @@ function FeatureCarousel({ slides, onOpen, stacked }) {
             <Link
               href={slideHref(s)}
               onClick={() => onOpen?.(s)}
-              className={`group relative flex h-full w-full gap-3 overflow-hidden bg-gradient-to-br p-5 text-white sm:p-6 ${stacked ? 'lg:flex-col lg:gap-0' : ''} ${DEEP[(i * 3) % DEEP.length]} ${FOCUS}`}
+              className={`group relative flex h-full w-full gap-3 overflow-hidden p-5 text-white sm:p-6 ${stacked ? 'lg:flex-col lg:gap-0' : ''} ${DEEP[i % DEEP.length]}`}
             >
-              <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
               <div className={`relative flex min-w-0 flex-1 flex-col ${stacked ? 'lg:flex-none' : 'justify-center pb-4'}`}>
-                <Eyebrow tile={s} className="text-white/80" />
-                <p className="mt-1.5 text-[26px] font-extrabold leading-[1.04] tracking-tight sm:text-[34px] lg:text-[38px] xl:text-[44px]">{s.kicker}</p>
+                <Eyebrow tile={s} className="text-lime" />
+                <p className="mt-1.5 text-[26px] font-bold leading-[1.04] tracking-tight sm:text-[34px] lg:text-[38px] xl:text-[44px]">{s.kicker}</p>
                 <h3 className="mt-1 line-clamp-1 text-base font-semibold leading-snug text-white/95 sm:text-xl lg:line-clamp-2">{s.title}</h3>
-                <span className="mt-3 inline-flex h-9 w-fit items-center gap-1.5 rounded-full bg-white px-4 text-[13px] font-semibold text-gray-900 shadow-sm transition-colors group-hover:bg-gray-100">
+                <span className="mt-3 inline-flex h-9 w-fit items-center gap-1.5 rounded-[10px] bg-lime px-4 text-[13px] font-semibold text-gray-900 transition-colors group-hover:bg-white">
                   Shop now <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </span>
               </div>
               <div className={`relative flex w-[40%] shrink-0 gap-2.5 pb-6 sm:w-[38%] ${stacked ? 'lg:mt-4 lg:min-h-0 lg:w-auto lg:flex-1 lg:items-end lg:gap-3 lg:pb-7' : 'lg:w-[42%]'}`}>
-                <div className={`h-full min-h-0 flex-[2] overflow-hidden rounded-2xl bg-white p-2 shadow-xl shadow-black/20 ${stacked ? 'lg:max-h-[260px]' : ''}`}>
+                <div className={`h-full min-h-0 flex-[2] overflow-hidden rounded-2xl bg-white p-2 ${stacked ? 'lg:max-h-[260px]' : ''}`}>
                   <S3Image src={s.images[0]} alt="" className={PHOTO} objectFit="contain" />
                 </div>
                 {s.images.length > 1 && (
                   <div className={`hidden h-full max-h-[260px] min-h-0 flex-1 flex-col gap-3 ${stacked ? 'lg:flex' : ''}`}>
                     {s.images.slice(1, 3).map((img, k) => (
-                      <div key={`${img}-${k}`} className="min-h-0 flex-1 overflow-hidden rounded-xl bg-white p-1.5 shadow-lg shadow-black/20">
+                      <div key={`${img}-${k}`} className="min-h-0 flex-1 overflow-hidden rounded-xl bg-white p-1.5">
                         <S3Image src={img} alt="" className={PHOTO} objectFit="contain" />
                       </div>
                     ))}
@@ -176,7 +164,7 @@ function Strip({ label, children }) {
     const el = ref.current;
     if (el) el.scrollBy({ left: dir * el.clientWidth * 0.9, behavior: 'smooth' });
   };
-  const arrow = 'absolute top-1/2 z-10 hidden h-12 w-9 -translate-y-1/2 items-center justify-center bg-white/95 text-gray-900 shadow-lg ring-1 ring-black/5 transition hover:bg-white focus-visible:outline-2 focus-visible:outline-brand md:flex';
+  const arrow = 'absolute top-1/2 z-10 hidden h-12 w-9 -translate-y-1/2 items-center justify-center border border-gray-200 bg-white text-gray-900 shadow-md hover:bg-gray-100 md:flex';
 
   return (
     <div className="relative min-w-0">
@@ -204,13 +192,12 @@ function TallTile({ tile, tone, onOpen }) {
       <Link
         href={slideHref(tile)}
         onClick={() => onOpen?.(tile)}
-        className={`group relative flex h-[270px] flex-col overflow-hidden rounded-2xl bg-gradient-to-br p-3.5 text-white sm:h-[300px] sm:p-4 lg:h-[330px] ${DEEP[tone % DEEP.length]} ${FOCUS}`}
+        className={`group relative flex h-[270px] flex-col overflow-hidden rounded-2xl p-3.5 text-white sm:h-[300px] sm:p-4 lg:h-[330px] ${DEEP[tone % DEEP.length]}`}
       >
-        <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-white/10 blur-xl" aria-hidden="true" />
-        <Eyebrow tile={tile} className="relative text-white/75" />
-        <p className="relative mt-1 text-[22px] font-extrabold leading-[1.05] tracking-tight sm:text-[25px] xl:text-[28px]">{tile.kicker}</p>
+        <Eyebrow tile={tile} className="relative text-lime" />
+        <p className="relative mt-1 text-[22px] font-bold leading-[1.05] tracking-tight sm:text-[25px] xl:text-[28px]">{tile.kicker}</p>
         <h3 className="relative mt-0.5 truncate text-[13.5px] font-semibold text-white/95 sm:text-[15px]">{tile.title}</h3>
-        <div className="relative mt-3 min-h-0 flex-1 overflow-hidden rounded-xl bg-white p-2 shadow-lg shadow-black/15">
+        <div className="relative mt-3 min-h-0 flex-1 overflow-hidden rounded-xl bg-white p-2">
           <S3Image src={tile.images[0]} alt="" className={PHOTO} objectFit="contain" />
         </div>
       </Link>
@@ -226,14 +213,14 @@ function SmallTile({ tile, tone, onOpen }) {
       <Link
         href={slideHref(tile)}
         onClick={() => onOpen?.(tile)}
-        className={`group flex h-[180px] flex-col overflow-hidden rounded-2xl p-3 ring-1 ring-inset ring-black/[0.04] sm:h-[190px] lg:h-[200px] ${today ? 'bg-[#e4f7ea]' : LIGHT[tone % LIGHT.length]} ${FOCUS}`}
+        className={`group flex h-[180px] flex-col overflow-hidden rounded-2xl border border-gray-200 p-3 sm:h-[190px] lg:h-[200px] ${today ? 'bg-brand-soft' : LIGHT[tone % LIGHT.length]}`}
       >
-        <p className={`flex items-center gap-1 text-[15px] font-extrabold leading-tight tracking-tight sm:text-base ${today ? 'text-green-800' : 'text-gray-900'}`}>
+        <p className={`flex items-center gap-1 text-[15px] font-bold leading-tight tracking-tight sm:text-base ${today ? 'text-brand' : 'text-gray-900'}`}>
           {today && <Zap className="h-4 w-4 shrink-0" aria-hidden="true" />}
           <span className="truncate">{tile.kicker}</span>
         </p>
         <h3 className="mt-0.5 truncate text-[12.5px] font-medium text-gray-700 group-hover:text-brand">{today ? `${tile.title} from stores near you` : tile.title}</h3>
-        <div className="mt-2 min-h-0 flex-1 overflow-hidden rounded-xl bg-white p-1.5 ring-1 ring-black/5">
+        <div className="mt-2 min-h-0 flex-1 overflow-hidden rounded-xl bg-white p-1.5">
           <S3Image src={tile.images[0]} alt="" className={PHOTO} objectFit="contain" />
         </div>
       </Link>
@@ -257,7 +244,7 @@ export default function HomeMosaic({ mosaic, onOpen }) {
       <FeatureCarousel slides={mosaic.feature} onOpen={onOpen} stacked={small.length > 0} />
       <div className="flex min-w-0 flex-col gap-3">
         <Strip label="offers">
-          {mosaic.tall.map((t, i) => <TallTile key={t.key} tile={t} tone={i * 3 + 1} onOpen={onOpen} />)}
+          {mosaic.tall.map((t, i) => <TallTile key={t.key} tile={t} tone={i + 1} onOpen={onOpen} />)}
         </Strip>
         {small.length > 0 && (
           <Strip label="more offers">

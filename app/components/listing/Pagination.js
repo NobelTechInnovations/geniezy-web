@@ -18,10 +18,10 @@ function pageList(current, total) {
 
 export default function Pagination({ page, pages, onChange }) {
   if (!pages || pages <= 1) return null;
-  const base = 'flex h-10 min-w-10 items-center justify-center rounded-md border px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-brand';
+  const base = 'h-10 min-w-10 px-3 text-sm';
   return (
     <nav aria-label="Pages" className="mt-6 flex flex-wrap items-center justify-center gap-1.5">
-      <button type="button" disabled={page <= 1} onClick={() => onChange(page - 1)} className={`${base} gap-1 border-gray-300 text-gray-700 hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-40`}>
+      <button type="button" disabled={page <= 1} onClick={() => onChange(page - 1)} className={`btn-plain ${base} gap-1`}>
         <ChevronLeft className="h-4 w-4" aria-hidden="true" /> <span className="hidden sm:inline">Previous</span>
       </button>
       {pageList(page, pages).map((p) => (typeof p === 'string' ? (
@@ -32,12 +32,12 @@ export default function Pagination({ page, pages, onChange }) {
           type="button"
           onClick={() => onChange(p)}
           aria-current={p === page ? 'page' : undefined}
-          className={`${base} ${p === page ? 'border-brand bg-brand text-white' : 'border-gray-300 text-gray-700 hover:border-brand hover:text-brand'}`}
+          className={`${p === page ? 'btn' : 'btn-plain'} ${base}`}
         >
           {p}
         </button>
       )))}
-      <button type="button" disabled={page >= pages} onClick={() => onChange(page + 1)} className={`${base} gap-1 border-gray-300 text-gray-700 hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-40`}>
+      <button type="button" disabled={page >= pages} onClick={() => onChange(page + 1)} className={`btn-plain ${base} gap-1`}>
         <span className="hidden sm:inline">Next</span> <ChevronRight className="h-4 w-4" aria-hidden="true" />
       </button>
     </nav>

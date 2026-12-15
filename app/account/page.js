@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
-import { FiPackage, FiRotateCcw, FiHeart, FiShoppingBag, FiHelpCircle, FiFileText, FiTruck, FiLogOut, FiChevronRight, FiUser } from "react-icons/fi";
+import { FiPackage, FiRotateCcw, FiHeart, FiShoppingBag, FiHelpCircle, FiFileText, FiTruck, FiLogOut, FiChevronRight, FiUser, FiMessageSquare } from "react-icons/fi";
 import { logout } from "@/app/redux/features/authSlice";
 import { clearAuthDB } from "@/app/services/authDB";
 import { clearCart } from "@/app/services/indexedDB";
@@ -16,6 +16,7 @@ const GROUPS = [
     links: [
       { href: "/orders", icon: FiPackage, label: "Your orders", sub: "Track, cancel or return" },
       { href: "/returns", icon: FiRotateCcw, label: "Returns & refunds", sub: "Where your return or refund is" },
+      { href: "/account/complaints", icon: FiMessageSquare, label: "Your complaints", sub: "Raise one or follow its reference" },
     ],
   },
   {
@@ -71,10 +72,10 @@ export default function AccountPage() {
   }
 
   return (
-    <div className="bg-gray-50 min-h-screen">
+    <div className="bg-canvas min-h-screen">
       <div className="container mx-auto max-w-3xl px-4 py-6">
-        <div className="mb-5 flex items-center gap-4 rounded-xl border border-gray-100 bg-white p-5 shadow-sm">
-          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-blue-50 text-brand" aria-hidden="true">
+        <div className="card mb-5 flex items-center gap-4 p-5">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand" aria-hidden="true">
             <FiUser className="text-2xl" />
           </span>
           <div className="min-w-0">
@@ -87,15 +88,15 @@ export default function AccountPage() {
         <div className="space-y-5">
           {GROUPS.map((g) => (
             <section key={g.title} aria-labelledby={`acc-${g.title}`}>
-              <h2 id={`acc-${g.title}`} className="mb-2 px-1 text-xs font-semibold uppercase tracking-wide text-gray-500">{g.title}</h2>
-              <ul className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
+              <h2 id={`acc-${g.title}`} className="mb-2 px-1 text-sm font-semibold text-gray-900">{g.title}</h2>
+              <ul className="card divide-y divide-gray-200 overflow-hidden">
                 {g.links.map(({ href, icon: Icon, label, sub }) => (
                   <li key={href}>
                     <Link href={href} className="flex min-h-14 items-center gap-3 px-4 py-3 hover:bg-gray-50">
                       <Icon className="shrink-0 text-lg text-brand" aria-hidden="true" />
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-medium text-gray-900">{label}</span>
-                        {sub && <span className="block text-xs text-gray-500">{sub}</span>}
+                        {sub && <span className="block text-xs text-gray-600">{sub}</span>}
                       </span>
                       <FiChevronRight className="shrink-0 text-gray-400" aria-hidden="true" />
                     </Link>
@@ -109,7 +110,7 @@ export default function AccountPage() {
             type="button"
             onClick={signOut}
             disabled={signingOut}
-            className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-red-200 bg-white text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-60"
+            className="btn-plain min-h-12 w-full text-sm text-red-700"
           >
             <FiLogOut aria-hidden="true" /> {signingOut ? "Signing out…" : "Sign out"}
           </button>

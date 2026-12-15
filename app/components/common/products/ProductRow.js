@@ -1,62 +1,84 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import ProductCard from './ProductCard';
 import ProductCardSkeleton from './ProductCardSkeleton';
 
-const ITEM = 'w-[46%] shrink-0 snap-start sm:w-[190px] lg:w-[210px]';
+// Whole cards per screen, by the width of the row itself (not the window).
+const ITEM = 'shrink-0 snap-start w-[calc((100%-(var(--per)-1)*var(--gap))/var(--per))]';
+const PER = '[--gap:12px] [--per:2.2] @md:[--per:3.2] @2xl:[--gap:16px] @2xl:[--per:4] @4xl:[--per:5] @6xl:[--per:6] @[90rem]:[--per:7]';
+
+/** Which page of a sideways-scrolling row is in view: { page, pages }. */
+function usePages(ref, count) {
+  const [state, setState] = useState({ page: 1, pages: 1 });
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    let frame = 0;
+    const sync = () => {
+      const pages = Math.max(1, Math.ceil((el.scrollWidth - 8) / el.clientWidth));
+      const atEnd = el.scrollLeft + el.clientWidth >= el.scrollWidth - 8;
+      const page = atEnd ? pages : Math.min(pages, Math.round(el.scrollLeft / el.clientWidth) + 1);
+      setState((s) => (s.page === page && s.pages === pages ? s : { page, pages }));
+    };
+    const later = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(sync); };
+    sync();
+    el.addEventListener('scroll', later, { passive: true });
+    const ro = new ResizeObserver(later);
+    ro.observe(el);
+    return () => { el.removeEventListener('scroll', later); ro.disconnect(); cancelAnimationFrame(frame); };
+  }, [ref, count]);
+  return state;
+}
 
 /**
- * A titled, horizontally scrolling row of product cards (home rows,
- * recommendations, sponsored). Cards stretch to the tallest one, so a
- * row is always even. Desktop gets arrow buttons; touch scrolls natively.
+ * A titled row of product cards that moves sideways a page at a time
+ * (recommendations, deals, sponsored). Whole cards fit the width; arrows on
+ * larger screens, swipe on touch.
  */
 export default function ProductRow({ title, subtitle, href, linkLabel = 'See all', products = [], loading = false, sponsored = false, onCardClick, className = '' }) {
   const scroller = useRef(null);
-  const scrollBy = (dir) => {
+  const { page, pages } = usePages(scroller, loading ? 0 : products.length);
+  const turn = (dir) => {
     const el = scroller.current;
-    if (el) el.scrollBy({ left: dir * el.clientWidth * 0.9, behavior: 'smooth' });
+    if (el) el.scrollTo({ left: Math.max(0, (page - 1 + dir)) * (el.clientWidth + 16), behavior: 'smooth' });
   };
 
   if (!loading && products.length === 0) return null;
+  const note = sponsored ? (/sponsored/i.test(title) ? '' : 'Sponsored') : subtitle; // said once
+  const arrow = 'btn-plain h-9 w-9 disabled:border-gray-200 disabled:bg-white disabled:text-gray-300 disabled:shadow-none';
 
   return (
-    <section aria-label={title} className={`bg-white p-3 sm:p-4 ${className}`}>
-      <div className="mb-3 flex items-end justify-between gap-3">
+    <section aria-label={title} className={`card @container p-3.5 sm:p-5 ${className}`}>
+      <div className="mb-3.5 flex items-end justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="flex items-center gap-2 truncate text-base font-bold text-gray-900 sm:text-lg">
-            <span className="truncate">{title}</span>
-            {sponsored && (
-              <span className="shrink-0 rounded border border-gray-300 px-1 text-[10px] font-medium uppercase tracking-wide text-gray-500">Ad</span>
-            )}
-          </h2>
-          {subtitle && <p className="truncate text-xs text-gray-500 sm:text-[13px]">{subtitle}</p>}
+          <h2 className="truncate text-base font-semibold text-gray-900 sm:text-lg">{title}</h2>
+          {note && <p className="truncate text-xs text-gray-600 sm:text-[13px]">{note}</p>}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {href && (
-            <Link href={href} className="rounded px-1 text-sm font-semibold text-brand hover:underline focus-visible:outline-2 focus-visible:outline-brand">
-              {linkLabel}
-            </Link>
+        <div className="flex shrink-0 items-center gap-3">
+          {href && <Link href={href} className="text-sm font-semibold text-brand hover:underline">{linkLabel}</Link>}
+          {pages > 1 && (
+            <div className="hidden items-center gap-2 md:flex">
+              <span className="text-xs text-gray-600" aria-live="polite">Page {page} of {pages}</span>
+              <button type="button" onClick={() => turn(-1)} disabled={page <= 1} aria-label={`${title}: previous page`} className={arrow}>
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button type="button" onClick={() => turn(1)} disabled={page >= pages} aria-label={`${title}: next page`} className={arrow}>
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           )}
-          <div className="hidden gap-1 md:flex">
-            <button type="button" onClick={() => scrollBy(-1)} aria-label={`Scroll ${title} left`} className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-300 text-gray-700 hover:border-brand hover:text-brand focus-visible:outline-2 focus-visible:outline-brand">
-              <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-            </button>
-            <button type="button" onClick={() => scrollBy(1)} aria-label={`Scroll ${title} right`} className="flex h-8 w-8 items-center justify-center rounded-full border border-gray-300 text-gray-700 hover:border-brand hover:text-brand focus-visible:outline-2 focus-visible:outline-brand">
-              <ChevronRight className="h-4 w-4" aria-hidden="true" />
-            </button>
-          </div>
         </div>
       </div>
 
-      <div ref={scroller} className="flex snap-x gap-3 overflow-x-auto pb-1 [scrollbar-width:none] sm:gap-4 [&::-webkit-scrollbar]:hidden">
+      <div ref={scroller} className={`flex snap-x gap-[var(--gap)] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${PER}`}>
         {loading
-          ? Array.from({ length: 8 }).map((_, i) => <div key={i} className={ITEM}><ProductCardSkeleton /></div>)
+          ? Array.from({ length: 7 }).map((_, i) => <div key={i} className={ITEM}><ProductCardSkeleton framed={false} /></div>)
           : products.map((product, i) => (
             <div key={`${product._id}-${product.sku || ''}`} className={ITEM}>
-              <ProductCard product={product} onCardClick={(p) => onCardClick?.(p, i + 1)} />
+              <ProductCard product={product} framed={false} onCardClick={(p) => onCardClick?.(p, i + 1)} />
             </div>
           ))}
       </div>

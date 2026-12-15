@@ -17,19 +17,19 @@ import { useToast } from '@/app/components/ui/Toast';
 import { categoryApi, eventApi } from '@/app/redux/services/apiService';
 import { getAnonymousId } from '@/app/services/browsingHistory/anonymousId';
 import { cardPrice } from '../common/products/ProductCard';
-import ProductRow from '../common/products/ProductRow';
-import RecommendationRail from '../common/RecommendationRail';
+import { AdStrip } from '../ads/SponsoredSpace';
+import UnderResults from './UnderResults';
+import { useAdClick } from '@/app/hooks/useAdClick';
 import LocationPrompt from '../common/LocationPrompt';
-import { locationLabel } from '../common/LocationDropdown';
+import { locationLabel } from '../../services/deliveryLocation';
 import ScrollArea from '../ui/ScrollArea';
 import FilterPanel from './FilterPanel';
 import Pagination from './Pagination';
-import { SORT_OPTIONS, PAGE_SIZE, splitList } from './listingQuery';
+import { SORT_OPTIONS, PAGE_SIZE, splitList, placeAds, withAds } from './listingQuery';
 
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700';
-const GRID = 'grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 sm:gap-x-4 lg:grid-cols-4 xl:grid-cols-5';
-// The site header is sticky: 57px tall on phones, 126px from md up once the page scrolls.
-const STICKY = 'sticky top-[65px] md:top-[134px]';
+const GRID = 'grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6';
+// Below the site's sticky header.
+const STICKY = 'sticky top-[calc(var(--header-h)+12px)]';
 const RAIL_TTL_MS = 5 * 60 * 1000;
 
 /** Root → … → category in the header menu (three levels deep), or null. */
@@ -137,7 +137,7 @@ function Rail({ rail, roomForCart }) {
     <nav aria-label={`${rail.parent.name} sections`} className={`${STICKY} w-[76px] shrink-0 self-start sm:w-44 md:w-52 lg:w-60`}>
       <ul
         ref={box}
-        className={`relative max-h-[calc(100dvh-129px)] overflow-y-auto overscroll-contain border-r border-gray-200 bg-white py-1 [scrollbar-width:none] md:max-h-[calc(100vh-150px)] md:pb-1 [&::-webkit-scrollbar]:hidden ${roomForCart ? 'pb-20' : ''}`}
+        className={`card relative max-h-[calc(100dvh-129px)] overflow-y-auto overscroll-contain py-1 [scrollbar-width:none] md:max-h-[calc(100vh-var(--header-h)-24px)] md:pb-1 [&::-webkit-scrollbar]:hidden ${roomForCart ? 'pb-20' : ''}`}
       >
         {rail.items
           ? [{ all: true, ...rail.parent }, ...rail.items].map((item) => (
@@ -162,15 +162,15 @@ function RailItem({ item, active }) {
       <Link
         href={getCategoryRoute(item)}
         aria-current={active ? 'page' : undefined}
-        className={`group relative flex flex-col items-center gap-1.5 px-1.5 py-2.5 text-center transition-colors sm:flex-row sm:gap-3 sm:px-3 sm:py-2 sm:text-left ${active ? 'bg-green-50' : 'hover:bg-gray-50'} ${FOCUS}`}
+        className={`group relative flex flex-col items-center gap-1.5 px-1.5 py-2.5 text-center transition-colors sm:flex-row sm:gap-3 sm:px-3 sm:py-2 sm:text-left ${active ? 'bg-brand-soft' : 'hover:bg-gray-50'}`}
       >
-        <span aria-hidden="true" className={`absolute inset-y-2 right-0 w-1 rounded-l-full sm:left-0 sm:right-auto sm:rounded-l-none sm:rounded-r-full ${active ? 'bg-green-700' : 'bg-transparent'}`} />
-        <span className={`flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl sm:h-11 sm:w-11 sm:rounded-xl ${active ? 'bg-white ring-2 ring-green-600/40' : 'bg-[#f1f5f2]'}`}>
+        <span aria-hidden="true" className={`absolute inset-y-2 right-0 w-1 rounded-l-full sm:left-0 sm:right-auto sm:rounded-l-none sm:rounded-r-full ${active ? 'bg-brand' : 'bg-transparent'}`} />
+        <span className={`flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl sm:h-11 sm:w-11 sm:rounded-xl ${active ? 'bg-white ring-2 ring-brand/30' : 'bg-tile'}`}>
           {photo
-            ? <S3Image src={photo} alt="" className="h-full w-full p-1 transition-transform duration-200 group-hover:scale-105" objectFit="contain" />
-            : <Icon className={`h-5 w-5 ${active ? 'text-green-700' : 'text-gray-500'}`} aria-hidden="true" />}
+            ? <S3Image src={photo} alt="" className="h-full w-full p-1" objectFit="contain" imgClassName="mix-blend-multiply" />
+            : <Icon className={`h-5 w-5 ${active ? 'text-brand' : 'text-gray-500'}`} aria-hidden="true" />}
         </span>
-        <span className={`line-clamp-2 text-[11px] leading-[1.2] sm:text-[13px] sm:leading-snug ${active ? 'font-bold text-green-900' : 'font-medium text-gray-700 group-hover:text-gray-900'}`}>
+        <span className={`line-clamp-2 text-[11px] leading-[1.2] sm:text-[13px] sm:leading-snug ${active ? 'font-semibold text-brand-dark' : 'font-medium text-gray-700 group-hover:text-gray-900'}`}>
           {item.all ? 'All' : item.name}
         </span>
       </Link>
@@ -200,7 +200,7 @@ function useCartLines() {
 }
 
 /** ADD, then − qty + in place: the cart changes without leaving the page. */
-function AddControl({ product, title, value, line, version, href, options, onOpen }) {
+function AddControl({ product, title, value, line, version, href, options, onOpen, onAdd }) {
   const showToast = useToast();
   const [optimistic, setOptimistic] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -227,6 +227,7 @@ function AddControl({ product, title, value, line, version, href, options, onOpe
   };
 
   const add = async () => {
+    onAdd?.();
     const res = await run(1, () => cartService.addToCart({
       gspin: product.product_id, pid: product._id, p_sku: product.sku, type: product.type,
       quantity: 1, title: product.title, price: value, images: product.images, brand: product.brand,
@@ -240,25 +241,26 @@ function AddControl({ product, title, value, line, version, href, options, onOpe
   };
   const change = (next) => line && run(next, () => (next > 0 ? cartService.updateQuantity(line.id, next) : cartService.removeItem(line.id)), 'Could not update your cart');
 
-  const box = 'relative z-10 flex h-8 w-[72px] shrink-0 items-center rounded-lg text-[13px] font-bold shadow-sm';
-  const addLook = `${box} justify-center border border-green-700 bg-green-50 tracking-wide text-green-800 transition-colors hover:bg-green-100 disabled:opacity-60 ${FOCUS}`;
+  // Phones: across the card, under the price (two columns leave no room beside it).
+  const box = 'relative z-10 flex h-9 w-full shrink-0 items-center rounded-lg text-[13px] font-bold shadow-sm sm:h-8 sm:w-[72px]';
+  const addLook = `${box} justify-center border border-brand bg-brand-faint text-brand hover:bg-brand-soft disabled:opacity-60`;
 
   if (options > 0) {
     return (
-      <div className="flex shrink-0 flex-col items-center">
+      <div className="flex flex-col items-center sm:shrink-0">
         <Link href={href} onClick={onOpen} aria-label={`Choose from ${options} options of ${title}`} className={addLook}>ADD</Link>
-        <span className="mt-0.5 text-[10px] font-medium text-gray-500">{options} options</span>
+        <span className="mt-0.5 text-[11px] font-medium text-gray-600">{options} options</span>
       </div>
     );
   }
   if (qty > 0) {
     return (
-      <div role="group" aria-label={`${title} in your cart`} className={`${box} justify-between bg-green-700 text-white ${busy ? 'opacity-80' : ''}`}>
-        <button type="button" onClick={() => change(qty - 1)} disabled={busy || !line} aria-label={qty === 1 ? `Remove ${title} from cart` : `One less ${title}`} className={`flex h-full w-6 items-center justify-center rounded-l-lg hover:bg-green-800 disabled:cursor-wait ${FOCUS}`}>
+      <div role="group" aria-label={`${title} in your cart`} className={`${box} justify-between bg-brand text-white ${busy ? 'opacity-80' : ''}`}>
+        <button type="button" onClick={() => change(qty - 1)} disabled={busy || !line} aria-label={qty === 1 ? `Remove ${title} from cart` : `One less ${title}`} className="flex h-full w-10 items-center justify-center rounded-l-lg sm:w-6 hover:bg-brand-dark disabled:cursor-wait">
           <Minus className="h-3.5 w-3.5" aria-hidden="true" strokeWidth={3} />
         </button>
         <span className="tabular-nums" aria-live="polite" aria-label={`${qty} in cart`}>{qty}</span>
-        <button type="button" onClick={() => change(qty + 1)} disabled={busy || !line || atMax} aria-label={`One more ${title}`} className={`flex h-full w-6 items-center justify-center rounded-r-lg hover:bg-green-800 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS}`}>
+        <button type="button" onClick={() => change(qty + 1)} disabled={busy || !line || atMax} aria-label={`One more ${title}`} className="flex h-full w-10 items-center justify-center rounded-r-lg sm:w-6 hover:bg-brand-dark disabled:cursor-not-allowed disabled:opacity-50">
           <Plus className="h-3.5 w-3.5" aria-hidden="true" strokeWidth={3} />
         </button>
       </div>
@@ -267,61 +269,61 @@ function AddControl({ product, title, value, line, version, href, options, onOpe
   return <button type="button" onClick={add} disabled={busy} aria-label={`Add ${title} to cart`} className={addLook}>ADD</button>;
 }
 
-/** Quick-commerce card: photo with the discount, pack size, price and ADD. */
+/** Quick-commerce card: whole photo with the discount, pack size, price and ADD. */
 function GroceryCard({ product, line, version, onOpen }) {
   const { title } = product;
+  const reportAdClick = useAdClick(product);
   const { value, mrp, discount } = cardPrice(product);
   const inStock = product.in_stock !== false;
   const options = Number(product.variant_count) > 1 ? Number(product.variant_count) : 0;
   const href = getProductRoute(product);
   const image = product.images?.[0]?.thumbnail_image || null;
+  const opened = () => { reportAdClick(); onOpen?.(); };
+  const tag = 'absolute top-1.5 rounded-md px-1.5 py-1 text-[11px] font-semibold leading-none';
 
   return (
-    <article className="group relative flex h-full flex-col bg-white">
-      <div className="relative aspect-square overflow-hidden bg-gray-100">
-        <S3Image src={image} alt="" className={`h-full w-full ${inStock ? '' : 'opacity-40 grayscale'}`} objectFit="cover" imgClassName="mix-blend-multiply" />
-        {discount > 0 && (
-          <span className="absolute left-0 top-0 bg-brand px-1.5 py-1 text-[11px] font-bold leading-none text-white">{discount}% off</span>
-        )}
-        {product.bestseller && (
-          <span className="absolute right-0 top-0 bg-orange-700 px-1.5 py-1 text-[11px] font-semibold leading-none text-white">Bestseller</span>
-        )}
+    <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-gray-200 bg-white p-2 transition-shadow hover:border-gray-300 hover:shadow-md sm:p-2.5">
+      <div className="relative aspect-square overflow-hidden rounded-lg bg-tile">
+        <S3Image src={image} alt="" className={`h-full w-full p-2 ${inStock ? '' : 'opacity-40 grayscale'}`} objectFit="contain" imgClassName="mix-blend-multiply" />
+        {discount > 0 && <span className={`${tag} left-1.5 bg-brand text-white`}>{discount}% off</span>}
+        {product.bestseller && <span className={`${tag} right-1.5 bg-lime text-gray-900`}>Bestseller</span>}
         {!inStock && (
           <span className="absolute inset-x-0 bottom-0 bg-white/90 py-1 text-center text-[12px] font-medium text-gray-700">Out of stock</span>
         )}
       </div>
 
-      {product.delivery_type === 'same_day' && inStock && (
-        <span className="mt-2 inline-flex w-fit items-center gap-0.5 rounded-md bg-gray-100 px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wide text-gray-700">
-          <Zap className="h-3 w-3 text-green-700" aria-hidden="true" /> Today
-        </span>
-      )}
+      <p className="mt-1.5 flex h-4 items-center justify-between gap-1 text-[11px] leading-4">
+        {product.delivery_type === 'same_day' && inStock
+          ? <span className="flex items-center gap-0.5 font-medium text-brand"><Zap className="h-3 w-3" aria-hidden="true" /> Today</span>
+          : <span />}
+        {product.sponsored && <span className="text-gray-500">Sponsored</span>}
+      </p>
       {/* Stretched link: the whole card opens the product; the cart control stays its own button. */}
-      <h3 className="mt-1.5 line-clamp-2 min-h-[2.5rem] text-[13px] font-semibold leading-5 text-gray-900">
-        <Link href={href} onClick={onOpen} className="after:absolute after:inset-0 after:rounded-2xl after:content-[''] focus-visible:outline-none group-hover:text-green-800">
+      <h3 className="mt-0.5 line-clamp-2 min-h-[2.5rem] text-[13px] font-medium leading-5 text-gray-900">
+        <Link href={href} onClick={opened} className="after:absolute after:inset-0 after:content-[''] group-hover:text-brand focus-visible:outline-none focus-visible:after:rounded-xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand">
           {title}
         </Link>
       </h3>
-      <p className="mt-0.5 h-4 truncate text-[12px] leading-4 text-gray-500">{product.pack || ''}</p>
+      <p className="mt-0.5 h-4 truncate text-[12px] leading-4 text-gray-600">{product.pack || ''}</p>
 
-      <div className="mt-auto flex items-end justify-between gap-1.5 pt-2">
-        <div className="min-w-0 leading-tight">
+      <div className="mt-auto flex flex-col gap-1.5 pt-2 sm:flex-row sm:items-end sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5 leading-tight sm:block">
           {value != null ? (
             <>
-              <p className="truncate text-[14px] font-bold text-gray-900">
-                {options > 0 && <span className="mr-0.5 text-[10px] font-medium text-gray-500">From</span>}
+              <p className="whitespace-nowrap text-[15px] font-semibold text-gray-900">
+                {options > 0 && <span className="mr-0.5 text-[11px] font-normal text-gray-600">From</span>}
                 {formatRupees(value)}
               </p>
-              <p className="h-[14px] truncate text-[11px] leading-[14px] text-gray-400">
-                {mrp ? <><span className="sr-only">MRP </span><span className="line-through">{formatRupees(mrp)}</span></> : null}
+              <p className="whitespace-nowrap text-[11.5px] leading-[14px] text-gray-500 sm:h-[14px]">
+                {mrp ? <><span className="sr-only">M.R.P. </span><s>{formatRupees(mrp)}</s></> : null}
               </p>
             </>
           ) : (
-            <p className="text-[11px] text-gray-500">Price not available</p>
+            <p className="text-[12px] text-gray-600">Price not available</p>
           )}
         </div>
         {inStock && value != null && (
-          <AddControl product={product} title={title} value={value} line={line} version={version} href={href} options={options} onOpen={onOpen} />
+          <AddControl product={product} title={title} value={value} line={line} version={version} href={href} options={options} onOpen={opened} onAdd={reportAdClick} />
         )}
       </div>
     </article>
@@ -330,14 +332,14 @@ function GroceryCard({ product, line, version, onOpen }) {
 
 function CardSkeleton() {
   return (
-    <div className="flex flex-col bg-white" aria-hidden="true">
-      <div className="aspect-square animate-pulse bg-gray-100" />
+    <div className="flex flex-col rounded-xl border border-gray-200 bg-white p-2 sm:p-2.5" aria-hidden="true">
+      <div className="aspect-square animate-pulse rounded-lg bg-gray-100" />
       <div className="mt-2 h-3 w-12 animate-pulse rounded bg-gray-100" />
       <div className="mt-2 h-3.5 w-full animate-pulse rounded bg-gray-100" />
       <div className="mt-1.5 h-3.5 w-2/3 animate-pulse rounded bg-gray-100" />
-      <div className="mt-3 flex items-end justify-between">
+      <div className="mt-3 flex flex-col gap-1.5 sm:flex-row sm:items-end sm:justify-between">
         <div className="h-4 w-12 animate-pulse rounded bg-gray-100" />
-        <div className="h-8 w-[72px] animate-pulse rounded-lg bg-gray-100" />
+        <div className="h-9 w-full animate-pulse rounded-lg bg-gray-100 sm:h-8 sm:w-[72px]" />
       </div>
     </div>
   );
@@ -350,7 +352,7 @@ function CartBar({ cart }) {
     <div data-cart-bar className="pointer-events-none fixed inset-x-3 bottom-[calc(4rem_+_env(safe-area-inset-bottom))] z-40 flex justify-center md:inset-x-0 md:bottom-6">
       <Link
         href="/cart"
-        className="pointer-events-auto flex h-14 w-full max-w-md items-center gap-3 rounded-2xl bg-green-700 pl-2.5 pr-4 text-white shadow-[0_10px_28px_rgba(21,128,61,0.35)] transition-colors hover:bg-green-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-700"
+        className="pointer-events-auto flex h-14 w-full max-w-md items-center gap-3 rounded-2xl bg-brand pl-2.5 pr-4 text-white shadow-lg hover:bg-brand-dark"
       >
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
           <ShoppingBag className="h-5 w-5" aria-hidden="true" />
@@ -367,7 +369,7 @@ function CartBar({ cart }) {
 
 // ── Filters ────────────────────────────────────────────────────────────
 
-const chipLook = (on) => `flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-semibold transition-colors ${on ? 'border-green-700 bg-green-50 text-green-800' : 'border-gray-300 bg-white text-gray-800 hover:border-gray-400'}`;
+const chipLook = (on) => `flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[13px] font-medium ${on ? 'border-brand bg-brand-soft text-brand' : 'border-gray-300 bg-white text-gray-800 hover:border-gray-400'}`;
 
 /** Filters drawer (sheet on phones, side panel on larger screens), sort, and one-tap chips. */
 function QuickFilters({ data, params, sort, navigate, applied, onOpenFilters }) {
@@ -380,11 +382,11 @@ function QuickFilters({ data, params, sort, navigate, applied, onOpenFilters }) 
 
   return (
     <div role="toolbar" aria-label="Sort and filter" className="-mx-3 flex items-center gap-2 overflow-x-auto px-3 py-0.5 [scrollbar-width:none] sm:mx-0 sm:px-0 [&::-webkit-scrollbar]:hidden">
-      <button type="button" onClick={onOpenFilters} aria-haspopup="dialog" className={`${chipLook(applied > 0)} ${FOCUS}`}>
+      <button type="button" onClick={onOpenFilters} aria-haspopup="dialog" className={`${chipLook(applied > 0)}`}>
         <SlidersHorizontal className="h-4 w-4" aria-hidden="true" /> Filters
-        {applied > 0 && <span className="rounded-full bg-green-700 px-1.5 text-[11px] font-bold leading-[18px] text-white">{applied}</span>}
+        {applied > 0 && <span className="rounded-full bg-brand px-1.5 text-[11px] font-bold leading-[18px] text-white">{applied}</span>}
       </button>
-      <label className={`${chipLook(sort !== 'relevance')} relative cursor-pointer pr-8 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-green-700`}>
+      <label className={`${chipLook(sort !== 'relevance')} relative cursor-pointer pr-8 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand`}>
         <ArrowUpDown className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="sr-only">Sort by</span>
         <select
@@ -397,12 +399,12 @@ function QuickFilters({ data, params, sort, navigate, applied, onOpenFilters }) 
         <ChevronDown className="pointer-events-none absolute right-3 h-4 w-4" aria-hidden="true" />
       </label>
       {deal && (
-        <button type="button" aria-pressed={dealOn} onClick={() => navigate({ discount: dealOn ? null : deal.min })} className={`${chipLook(dealOn)} ${FOCUS}`}>
+        <button type="button" aria-pressed={dealOn} onClick={() => navigate({ discount: dealOn ? null : deal.min })} className={`${chipLook(dealOn)}`}>
           <BadgePercent className="h-4 w-4" aria-hidden="true" /> {deal.min}%+ off
         </button>
       )}
       {showStock && (
-        <button type="button" aria-pressed={Boolean(params.inStock)} onClick={() => navigate({ inStock: params.inStock ? null : '1' })} className={`${chipLook(Boolean(params.inStock))} ${FOCUS}`}>
+        <button type="button" aria-pressed={Boolean(params.inStock)} onClick={() => navigate({ inStock: params.inStock ? null : '1' })} className={`${chipLook(Boolean(params.inStock))}`}>
           <PackageCheck className="h-4 w-4" aria-hidden="true" /> In stock
         </button>
       )}
@@ -414,7 +416,7 @@ function QuickFilters({ data, params, sort, navigate, applied, onOpenFilters }) 
             type="button"
             aria-pressed={on}
             onClick={() => navigate({ brand: (on ? brands.filter((k) => k !== b.key) : [...brands, b.key]).join(',') })}
-            className={`${chipLook(on)} ${FOCUS}`}
+            className={`${chipLook(on)}`}
           >
             {b.value}
           </button>
@@ -439,11 +441,11 @@ function FilterDrawer({ onClose, data, params, navigate, applied, clearAll, load
       <div className="absolute inset-x-0 bottom-0 flex max-h-[85vh] flex-col rounded-t-2xl bg-white shadow-2xl sm:inset-y-0 sm:left-auto sm:right-0 sm:max-h-none sm:w-[380px] sm:rounded-none sm:rounded-l-2xl">
         <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3">
           <h2 className="flex items-center gap-2 text-base font-bold text-gray-900">
-            <SlidersHorizontal className="h-4 w-4 text-green-700" aria-hidden="true" /> Filters
-            {applied > 0 && <span className="rounded-full bg-green-700 px-1.5 text-[11px] font-bold leading-[18px] text-white">{applied}</span>}
+            <SlidersHorizontal className="h-4 w-4 text-brand" aria-hidden="true" /> Filters
+            {applied > 0 && <span className="rounded-full bg-brand px-1.5 text-[11px] font-bold leading-[18px] text-white">{applied}</span>}
           </h2>
           {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
-          <button type="button" autoFocus onClick={onClose} aria-label="Close" className={`flex h-10 w-10 items-center justify-center rounded-full text-gray-600 hover:bg-gray-100 ${FOCUS}`}>
+          <button type="button" autoFocus onClick={onClose} aria-label="Close" className="flex h-10 w-10 items-center justify-center rounded-full text-gray-600 hover:bg-gray-100">
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
@@ -451,8 +453,8 @@ function FilterDrawer({ onClose, data, params, navigate, applied, clearAll, load
           <FilterPanel mode="category" data={data} params={params} navigate={navigate} showCategory={false} />
         </ScrollArea>
         <div className="flex gap-2 border-t border-gray-200 p-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
-          <button type="button" onClick={clearAll} disabled={applied === 0} className={`h-11 rounded-lg border border-gray-300 px-4 text-sm font-semibold text-gray-800 disabled:opacity-40 ${FOCUS}`}>Clear all</button>
-          <button type="button" onClick={onClose} className={`h-11 flex-1 rounded-lg bg-green-700 text-sm font-semibold text-white hover:bg-green-800 ${FOCUS}`}>
+          <button type="button" onClick={clearAll} disabled={applied === 0} className="btn-plain h-11 px-4 text-sm">Clear all</button>
+          <button type="button" onClick={onClose} className="btn h-11 flex-1 text-sm">
             {loading ? 'Updating…' : `Show ${total.toLocaleString('en-IN')} ${total === 1 ? 'product' : 'products'}`}
           </button>
         </div>
@@ -482,7 +484,7 @@ export default function GroceryView({
   const firstLoad = loading && !data;
   const total = data?.total ?? 0;
   const title = data?.category?.name || menuPath?.[menuPath.length - 1]?.name || '';
-  const sponsored = page === 1 ? (data?.sponsored || []) : [];
+  const ads = placeAds(data?.sponsored);
   const showRail = Boolean(rail) && (rail.items === null || rail.items.length > 0);
 
   // Chips already shown as pressed quick filters aren't repeated in the "applied" list.
@@ -496,33 +498,31 @@ export default function GroceryView({
   const crumbs = data?.breadcrumb || menuPath || [];
 
   return (
-    <div className="w-full bg-gray-50">
+    <div className="w-full bg-canvas">
       <div className="w-full px-3 pb-8 pt-3 sm:px-4 lg:px-6">
         {crumbs.length > 0 && (
-          <nav aria-label="Breadcrumb" className="mb-2 overflow-x-auto whitespace-nowrap text-xs text-gray-500 [scrollbar-width:none]">
-            <Link href="/" className="hover:text-green-800">Home</Link>
+          <nav aria-label="Breadcrumb" className="mb-3 overflow-x-auto whitespace-nowrap text-xs text-gray-600 [scrollbar-width:none]">
+            <Link href="/" className="hover:text-brand">Home</Link>
             {crumbs.map((c, i) => (
               <span key={c._id}>
                 <span className="mx-1.5 text-gray-400" aria-hidden="true">›</span>
                 {i === crumbs.length - 1
                   ? <span className="font-medium text-gray-800" aria-current="page">{c.name}</span>
-                  : <Link href={getCategoryRoute(c)} className="hover:text-green-800">{c.name}</Link>}
+                  : <Link href={getCategoryRoute(c)} className="hover:text-brand">{c.name}</Link>}
               </span>
             ))}
           </nav>
         )}
 
         {/* Same-day band */}
-        <header className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0c5a34] via-[#0f6d3f] to-[#15864f] px-4 py-3.5 text-white sm:px-6 sm:py-5">
-          <div className="pointer-events-none absolute -right-10 -top-20 h-52 w-52 rounded-full bg-white/10 blur-2xl" aria-hidden="true" />
-          <div className="pointer-events-none absolute -bottom-24 right-28 h-44 w-44 rounded-full bg-lime-300/20 blur-2xl" aria-hidden="true" />
-          <p className="relative flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-lime-200">
+        <header className="rounded-2xl bg-brand px-4 py-3.5 text-white sm:px-6 sm:py-5">
+          <p className="flex items-center gap-1.5 text-[13px] font-semibold text-lime">
             <Zap className="h-3.5 w-3.5" aria-hidden="true" /> Same-day delivery
           </p>
           {title
-            ? <h1 className="relative mt-0.5 truncate text-[22px] font-extrabold leading-tight tracking-tight sm:text-[28px]">{title}</h1>
-            : <div className="relative mt-1.5 h-7 w-48 animate-pulse rounded bg-white/20" />}
-          <p className="relative mt-0.5 flex flex-wrap items-center gap-x-1 text-[12.5px] text-white/85 sm:text-[13px]">
+            ? <h1 className="mt-0.5 truncate text-[22px] font-bold leading-tight tracking-tight sm:text-[28px]">{title}</h1>
+            : <div className="mt-1.5 h-7 w-48 animate-pulse rounded bg-white/20" />}
+          <p className="mt-0.5 flex flex-wrap items-center gap-x-1 text-[12.5px] text-white/85 sm:text-[13px]">
             {location
               ? <><MapPin className="h-3.5 w-3.5" aria-hidden="true" /> From stores near {locationLabel(location)}</>
               : 'From stores near you'}
@@ -539,18 +539,18 @@ export default function GroceryView({
           {showRail && <Rail rail={rail} roomForCart={cart.count > 0} />}
 
           <section className="min-w-0 flex-1" aria-busy={loading}>
-            <div ref={resultsTop} className="scroll-mt-[72px] md:scroll-mt-[140px]">
+            <div ref={resultsTop} className="scroll-mt-[calc(var(--header-h)+14px)]">
               <QuickFilters data={data} params={params} sort={sort} navigate={navigate} applied={applied} onOpenFilters={() => setFiltersOpen(true)} />
             </div>
 
             {otherChips.length > 0 && (
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 {otherChips.map((c) => (
-                  <button key={c.id} type="button" onClick={c.remove} aria-label={`Remove filter ${c.label}`} className={`inline-flex h-8 items-center gap-1 rounded-full border border-green-700/30 bg-green-50 px-3 text-xs font-medium text-green-800 hover:bg-green-100 ${FOCUS}`}>
+                  <button key={c.id} type="button" onClick={c.remove} aria-label={`Remove filter ${c.label}`} className="inline-flex h-8 items-center gap-1 rounded-full border border-brand/25 bg-brand-soft px-3 text-xs font-medium text-brand hover:border-brand/50">
                     {c.label} <X className="h-3.5 w-3.5" aria-hidden="true" />
                   </button>
                 ))}
-                <button type="button" onClick={clearAll} className="h-8 rounded px-2 text-xs font-semibold text-gray-600 hover:text-green-800">Clear all</button>
+                <button type="button" onClick={clearAll} className="h-8 rounded px-2 text-xs font-semibold text-gray-600 hover:text-brand">Clear all</button>
               </div>
             )}
 
@@ -561,33 +561,31 @@ export default function GroceryView({
               </div>
             )}
 
-            {/* Sponsored: its own labelled row, never mixed into the results */}
-            {sponsored.length > 0 && (
-              <ProductRow className="mt-3" title="Sponsored products" sponsored products={sponsored} onCardClick={(p, position) => trackClick(p, position, 'sponsored')} />
-            )}
+            {/* Sponsored: a strip above the results and a few labelled cards among them */}
+            <AdStrip products={ads.top} className="mt-3" />
 
             <div className={`mt-3 transition-opacity duration-200 ${loading && data ? 'pointer-events-none opacity-60' : ''}`}>
               {firstLoad ? (
                 <div className={GRID}>{Array.from({ length: 12 }).map((_, i) => <CardSkeleton key={i} />)}</div>
               ) : total > 0 ? (
                 <div className={GRID}>
-                  {data.products.map((product, i) => (
+                  {withAds(data.products, ads.inGrid).map(({ product, position }) => (
                     <GroceryCard
-                      key={`${product._id}-${product.sku || ''}`}
+                      key={`${position ? '' : 'ad-'}${product._id}-${product.sku || ''}`}
                       product={product}
                       line={cart.lines.get(`${product.product_id}|${product.sku}`)}
                       version={cart.version}
-                      onOpen={() => trackClick(product, (page - 1) * PAGE_SIZE + i + 1)}
+                      onOpen={() => (position ? trackClick(product, (page - 1) * PAGE_SIZE + position) : trackClick(product, null, 'sponsored'))}
                     />
                   ))}
                 </div>
               ) : !error && data && (
-                <div className="rounded-2xl border border-gray-200/80 bg-white px-4 py-12 text-center">
+                <div className="card px-4 py-12 text-center">
                   {applied > 0 ? (
                     <>
                       <p className="text-base font-semibold text-gray-900">No products match these filters</p>
                       <p className="mt-1 text-sm text-gray-600">Remove a filter or two to see more.</p>
-                      <button type="button" onClick={clearAll} className="mt-4 inline-flex h-10 items-center rounded-lg bg-green-700 px-5 text-sm font-semibold text-white hover:bg-green-800">Clear all filters</button>
+                      <button type="button" onClick={clearAll} className="btn mt-4 h-10 px-5 text-sm">Clear all filters</button>
                     </>
                   ) : location ? (
                     <>
@@ -600,16 +598,17 @@ export default function GroceryView({
                       <p className="mt-1 text-sm text-gray-600">Sellers haven’t listed anything in this section so far.</p>
                     </>
                   )}
-                  <Link href="/categories" className="mt-4 block text-sm font-semibold text-green-800 hover:underline">Browse all categories</Link>
+                  <Link href="/categories" className="mt-4 block text-sm font-semibold text-brand hover:underline">Browse all categories</Link>
                 </div>
               )}
               {!firstLoad && <Pagination page={data?.page || page} pages={data?.pages || 0} onChange={goToPage} />}
             </div>
 
-            {!firstLoad && <RecommendationRail className="mt-4" context="category" categoryId={categoryId} />}
-            {cart.count > 0 && <div className="h-20" aria-hidden="true" />}
           </section>
         </div>
+
+        {!firstLoad && <UnderResults categoryId={categoryId} shown={(data?.products || []).map((p) => p.product_id)} />}
+        {cart.count > 0 && <div className="h-20" aria-hidden="true" />}
       </div>
 
       <CartBar cart={cart} />

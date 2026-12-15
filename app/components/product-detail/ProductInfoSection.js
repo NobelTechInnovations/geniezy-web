@@ -1,14 +1,14 @@
 'use client';
 
 import Link from 'next/link';
-import { FiTag } from 'react-icons/fi';
+import { Check, Tag } from 'lucide-react';
 import { BsArrowCounterclockwise, BsTruck, BsLightningCharge, BsCashCoin, BsShieldLock } from 'react-icons/bs';
 import { reviewApi } from '@/app/redux/services/apiService';
-import { Stars } from './ProductReviews';
+import Stars from '@/app/components/ui/Stars';
 import useOrderPolicy, { returnLabel } from '@/app/hooks/useOrderPolicy';
 import { formatRupees } from '../../shared/utils/priceFormat';
 import { useEffect, useState } from 'react';
-import S3Image from "@/app/shared/utils/S3Image";
+import OptionPicker from './OptionPicker';
 import { OrderService } from '@/app/services/cart/orderPlaceService';
 
 let methodsOnce = null; // payment options: one request per page load
@@ -27,7 +27,7 @@ function offersFor(productData, { methods, policy }) {
     out.push({ title: `Save ${formatRupees(mrp - price)}`, text: `${pct}% off the M.R.P. of ${formatRupees(mrp)}.` });
   }
   if (productData.deliveryType === 'same_day') out.push({ title: 'Delivery today', text: 'From a store near you, when you order in time.' });
-  else if (productData.deliveryType === 'standard') out.push({ title: 'Delivered to your door', text: 'Standard delivery. Follow it in My orders.' });
+  else if (productData.deliveryType === 'standard') out.push({ title: 'Delivered to your door', text: 'Standard delivery. Follow it in Your orders.' });
   if (methods?.cod) out.push({ title: 'Pay on delivery', text: 'Pay in cash when your order arrives.' });
   if (methods?.payu) out.push({ title: 'Pay online', text: 'UPI, cards and net banking on a secure payment page.' });
   const returns = returnLabel(policy, productData.sameDayOnly);
@@ -79,16 +79,8 @@ const ProductInfoSection = ({ productData, productId, onVariationSelect }) => {
   const [selectedVariation, setSelectedVariation] = useState(productData.selected_combination || null);
   const policy = useOrderPolicy();
 
-  const isVariationSelected = (variation) => {
-    if (!selectedVariation) return false;
-    const selEntries = Object.entries(selectedVariation.variant);
-    const varEntries = Object.entries(variation.variant);
-    if (selEntries.length !== varEntries.length) return false;
-    return selEntries.every(([k, v]) => {
-      const match = varEntries.find(([vk]) => vk === k);
-      return match && match[1]?.value === v?.value;
-    });
-  };
+  // The option on the page can also change from outside (a link to another colour).
+  useEffect(() => { setSelectedVariation(productData.selected_combination || null); }, [productData.selected_combination]);
 
   const handleVariationSelect = (variation) => {
     setSelectedVariation(variation);
@@ -116,32 +108,32 @@ const ProductInfoSection = ({ productData, productId, onVariationSelect }) => {
 
       {/* Title + brand */}
       <div>
-        <h1 className="text-[22px] font-medium text-gray-900 leading-snug">{productData.title}</h1>
+        <h1 className="text-xl font-semibold leading-snug text-gray-900 sm:text-[22px]">{productData.title}</h1>
         {productData.brand && (
-          <p className="text-sm text-gray-500 mt-1">
-            Brand: <span className="font-semibold text-gray-700">{productData.brand}</span>
+          <p className="mt-1 text-sm text-gray-600">
+            Brand: <span className="font-semibold text-gray-900">{productData.brand}</span>
           </p>
         )}
         {rating?.count > 0 ? (
-          <a href="#pdp-reviews" className="mt-1.5 inline-flex items-center gap-2 text-sm group">
+          <a href="#pdp-reviews" aria-label={`Rated ${rating.average.toFixed(1)} out of 5, ${rating.count} rating${rating.count === 1 ? '' : 's'}`} className="mt-1.5 inline-flex items-center gap-2 text-sm group">
             <span className="font-semibold text-gray-900">{rating.average.toFixed(1)}</span>
             <Stars value={rating.average} className="text-sm" />
             <span className="text-brand group-hover:underline">{rating.count} rating{rating.count === 1 ? '' : 's'}</span>
           </a>
         ) : rating ? (
-          <p className="mt-1.5 text-sm text-gray-500">No ratings yet</p>
+          <p className="mt-1.5 text-sm text-gray-600">No ratings yet</p>
         ) : null}
       </div>
 
-      {/* Price: the saving, the price, then the M.R.P. */}
+      {/* Price: what it costs, the saving, then the M.R.P., as on the product cards */}
       <div className="border-t border-gray-200 pt-3">
         <div className="flex items-baseline gap-2 flex-wrap">
-          {pct > 0 && <span className="text-2xl font-light text-red-700">-{pct}%</span>}
-          <span className="text-3xl font-medium text-gray-900">{formatRupees(productData.price)}</span>
+          <span className="text-[28px] font-semibold leading-9 tracking-tight text-gray-900">{formatRupees(productData.price)}</span>
+          {pct > 0 && <span className="text-[15px] font-semibold text-brand">{pct}% off</span>}
         </div>
         {hasDiscount && (
           <p className="mt-0.5 text-[13px] text-gray-600">
-            M.R.P.: <span className="line-through">{formatRupees(productData.originalPrice)}</span>
+            M.R.P. <s>{formatRupees(productData.originalPrice)}</s>
           </p>
         )}
         <p className="text-[13px] text-gray-600">Inclusive of all taxes</p>
@@ -150,13 +142,13 @@ const ProductInfoSection = ({ productData, productId, onVariationSelect }) => {
       {/* Offers: side by side, scroll on a phone */}
       {offers.length > 0 && (
         <section aria-labelledby="pdp-offers" className="border-t border-gray-200 pt-3">
-          <h2 id="pdp-offers" className="flex items-center gap-1.5 text-[15px] font-bold text-gray-900">
-            <FiTag className="text-gray-700" aria-hidden="true" /> Offers
+          <h2 id="pdp-offers" className="flex items-center gap-1.5 text-[15px] font-semibold text-gray-900">
+            <Tag className="h-4 w-4 text-brand" aria-hidden="true" /> Offers
           </h2>
-          <ul className="mt-2 -mx-1 flex snap-x gap-2.5 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
+          <ul className="mt-2 -mx-1 flex snap-x gap-2.5 overflow-x-auto px-1 pb-1 scroll-premium">
             {offers.map((o) => (
-              <li key={o.title} className="flex w-[160px] shrink-0 snap-start flex-col rounded-md bg-gray-50 p-3">
-                <p className="text-[13px] font-bold text-gray-900">{o.title}</p>
+              <li key={o.title} className="flex w-[160px] shrink-0 snap-start flex-col rounded-xl border border-gray-200 bg-white p-3">
+                <p className="text-[13px] font-semibold text-gray-900">{o.title}</p>
                 <p className="mt-1 text-[12px] leading-[1.35] text-gray-700">{o.text}</p>
                 {o.href && (
                   <Link href={o.href} className="mt-auto pt-1.5 text-[12px] font-medium text-brand hover:underline">{o.link}</Link>
@@ -167,48 +159,8 @@ const ProductInfoSection = ({ productData, productId, onVariationSelect }) => {
         </section>
       )}
 
-      {/* Variation selector */}
-      {productData.type === 'variable' && variations.length > 0 && (
-        <div>
-          <p className="text-sm font-semibold text-gray-800 mb-2">Available Options</p>
-          <div className="flex flex-wrap gap-2">
-            {variations.map((variation, index) => (
-              <button
-                key={index}
-                onClick={() => handleVariationSelect(variation)}
-                className={`border-2 rounded-xl p-2 transition-all flex flex-col items-start gap-1.5
-                  ${isVariationSelected(variation)
-                    ? 'border-brand bg-brand/5 shadow-[0_0_0_3px_rgba(215,25,32,0.1)]'
-                    : 'border-gray-200 hover:border-gray-300 bg-white'
-                  }`}
-              >
-                {variation.image?.[0] && (
-                  <div className="w-10 h-10 rounded-lg overflow-hidden border border-gray-100 bg-white">
-                    <S3Image src={variation.image[0]} alt={`Option ${index + 1}`} className="object-contain w-full h-full" />
-                  </div>
-                )}
-                {Object.entries(variation.variant).map(([key, value]) => (
-                  <div key={key} className="text-xs flex items-center gap-1">
-                    {key.toLowerCase() === 'color' ? (
-                      <>
-                        <span className="font-medium text-gray-600">{key}:</span>
-                        <span
-                          className="w-4 h-4 rounded-full border border-gray-200 inline-block"
-                          style={{ backgroundColor: value.value }}
-                        />
-                      </>
-                    ) : (
-                      <>
-                        <span className="font-medium text-gray-600">{key}:</span>
-                        <span className="font-semibold text-gray-900">{value.value}</span>
-                      </>
-                    )}
-                  </div>
-                ))}
-              </button>
-            ))}
-          </div>
-        </div>
+      {variations.length > 0 && (
+        <OptionPicker variations={variations} selected={selectedVariation} onSelect={handleVariationSelect} />
       )}
 
       {/* Services: returns, delivery, ways to pay */}
@@ -239,7 +191,7 @@ const ProductInfoSection = ({ productData, productId, onVariationSelect }) => {
       {/* About this item: the seller's own bullet points */}
       {about.length > 0 && (
         <section aria-labelledby="pdp-about" className="border-t border-gray-200 pt-3">
-          <h2 id="pdp-about" className="text-[15px] font-bold text-gray-900">About this item</h2>
+          <h2 id="pdp-about" className="text-[15px] font-semibold text-gray-900">About this item</h2>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-gray-700 marker:text-gray-400">
             {about.map((line, i) => <li key={i}>{line}</li>)}
           </ul>
@@ -249,11 +201,11 @@ const ProductInfoSection = ({ productData, productId, onVariationSelect }) => {
       {/* Key highlights */}
       {productData.features?.length > 0 && (
         <div>
-          <p className="text-sm font-semibold text-gray-800 mb-2">Highlights</p>
+          <h2 className="mb-2 text-[15px] font-semibold text-gray-900">Highlights</h2>
           <ul className="space-y-1.5">
             {productData.features.slice(0, 6).map((f, i) => (
               <li key={i} className="flex items-start gap-2 text-sm text-gray-700">
-                <span className="text-brand mt-0.5 shrink-0">✓</span>
+                <Check className="mt-0.5 h-4 w-4 shrink-0 text-brand" aria-hidden="true" />
                 <span>{f}</span>
               </li>
             ))}

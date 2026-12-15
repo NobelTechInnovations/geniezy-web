@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FiCheckCircle } from 'react-icons/fi';
+import SponsoredSpace from '../components/ads/SponsoredSpace';
 import { orderApi } from '../redux/services/apiService';
 import { loginUrl } from '../services/session';
 import { ORDER_STEPS, DeliveryBadge, STOPPED_HELP, isStopped, statusLabel, statusTone, stepIndex } from '../shared/orderStatus';
@@ -55,20 +56,18 @@ export default function OrderSuccess() {
 
   if (loading) {
     return (
-      <main className="bg-gray-50 min-h-screen flex items-center justify-center">
-        <div className="animate-pulse text-gray-400 text-sm">Loading your order…</div>
+      <main className="bg-canvas min-h-screen flex items-center justify-center">
+        <div role="status" className="text-sm text-gray-600">Loading your order…</div>
       </main>
     );
   }
 
   if (error || !orders) {
     return (
-      <main className="bg-gray-50 min-h-screen flex items-center justify-center">
+      <main className="bg-canvas min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <p className="text-gray-600 text-sm mb-4">{error}</p>
-          <Link href="/orders" className="text-brand text-sm hover:underline">
-            View your orders
-          </Link>
+          <p className="mb-4 text-sm text-gray-600">{error}</p>
+          <Link href="/orders" className="btn-plain min-h-11 px-5 text-sm">View your orders</Link>
         </div>
       </main>
     );
@@ -78,47 +77,46 @@ export default function OrderSuccess() {
   const delivery = orders[0].orderCustomer;
 
   return (
-    <main className="bg-gray-50 min-h-screen">
+    <main className="bg-canvas min-h-screen">
       <div className="container mx-auto max-w-5xl px-4 py-6">
 
         {/* Confirmation banner */}
-        <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 mb-5">
+        <div className="card p-6 mb-5">
           <div className="flex items-center gap-2 mb-2">
-            <FiCheckCircle className="text-green-600 text-2xl" />
-            <span className="text-green-700 font-semibold">
-              {orders.length > 1 ? 'Your orders are placed!' : 'Your order is placed!'}
-            </span>
+            <FiCheckCircle className="text-2xl text-brand" aria-hidden="true" />
+            <h1 className="text-lg font-semibold text-gray-900">
+              {orders.length > 1 ? 'Your orders are placed' : 'Your order is placed'}
+            </h1>
           </div>
-          <p className="text-sm text-gray-500 mb-1">
-            {orders.length > 1 ? 'Each shop will confirm its order shortly.' : 'The shop will confirm your order shortly.'} You can follow it in My Orders.
+          <p className="mb-1 text-sm text-gray-600">
+            {orders.length > 1 ? 'Each shop will confirm its order shortly.' : 'The shop will confirm your order shortly.'} You can follow it in Your orders.
           </p>
           {delivery?.address && (
-            <p className="text-sm text-gray-500 mb-1">
+            <p className="mb-1 text-sm text-gray-600">
               Delivering to: {delivery.address}{delivery.pincode ? ` - ${delivery.pincode}` : ''}
             </p>
           )}
-          <p className="text-gray-900 font-bold text-lg mb-1">
+          <p className="mb-1 mt-3 text-lg font-semibold text-gray-900">
             Total ₹{totalAmount.toLocaleString('en-IN')}
           </p>
           {orders.every((o) => o.payment?.status === 'paid') && (
-            <p className="text-xs text-green-700 mb-2">Payment received. Your order has gone to the shop.</p>
+            <p className="text-[13px] text-brand mb-2">Payment received. Your order has gone to the shop.</p>
           )}
           {orders.some((o) => o.payment?.status === 'awaiting_payment') && (
-            <p className="text-xs text-amber-700 mb-2">Waiting for the bank to confirm your payment. We send the order to the shop as soon as it does.</p>
+            <p className="text-[13px] text-amber-800 mb-2">Waiting for the bank to confirm your payment. We send the order to the shop as soon as it does.</p>
           )}
           {orders.every((o) => (o.payment?.method || 'cod') === 'cod') && (
-            <p className="text-xs text-gray-500 mb-2">Cash on delivery: pay when your order arrives.</p>
+            <p className="text-[13px] text-gray-600 mb-2">Cash on delivery: pay when your order arrives.</p>
           )}
           {orders.length > 1 && (
-            <p className="text-xs text-gray-500 mb-2">
+            <p className="text-[13px] text-gray-600 mb-2">
               Split into {orders.length} shipments: each seller packs and sends their items separately.
             </p>
           )}
-          <Link href="/orders">
-            <button className="text-sm text-brand underline font-semibold">
-              View Order Details
-            </button>
-          </Link>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Link href="/orders" className="btn min-h-11 px-5 text-sm">View your orders</Link>
+            <Link href="/" className="btn-plain min-h-11 px-5 text-sm">Continue shopping</Link>
+          </div>
         </div>
 
         {/* One status card per order (usually one, but a multi-seller
@@ -127,7 +125,7 @@ export default function OrderSuccess() {
           const doneCount = stepIndex(order.status) + 1;
           const isCancelled = isStopped(order.status);
           return (
-            <div key={order._id} className="bg-white rounded-xl border border-gray-100 shadow-sm p-6 mb-5">
+            <div key={order._id} className="card p-6 mb-5">
               <div className="flex items-center justify-between mb-1">
                 <p className="font-semibold text-gray-900">Order #{order.order_number}</p>
                 <span className="text-sm font-medium text-gray-700">
@@ -159,12 +157,12 @@ export default function OrderSuccess() {
                       <div key={step.key} className="flex flex-col items-center z-10 flex-1">
                         <div
                           className={`w-8 h-8 rounded-full flex items-center justify-center border-2 transition-all ${
-                            done ? 'bg-brand border-brand text-white' : 'bg-white border-gray-200 text-gray-400'
+                            done ? 'bg-brand border-brand text-white' : 'bg-white border-gray-300 text-gray-500'
                           }`}
                         >
                           {done ? <FiCheckCircle className="text-sm" /> : <span className="text-xs">{idx + 1}</span>}
                         </div>
-                        <p className={`text-xs mt-2 text-center font-medium leading-tight ${done ? 'text-brand' : 'text-gray-400'}`}>
+                        <p className={`text-xs mt-2 text-center font-medium leading-tight ${done ? 'text-brand' : 'text-gray-500'}`}>
                           {step.label}
                         </p>
                       </div>
@@ -175,6 +173,8 @@ export default function OrderSuccess() {
             </div>
           );
         })}
+
+        <SponsoredSpace space="row" />
       </div>
     </main>
   );

@@ -45,13 +45,13 @@ export default function MegaMenu({ departments = [] }) {
         onClick={(e) => setOpen((v) => (e.detail === 0 ? !v : true))}
         aria-expanded={open}
         aria-haspopup="true"
-        className="flex h-9 items-center gap-2 rounded-md px-3 text-sm font-semibold text-brand hover:bg-brand/5 focus-visible:outline-2 focus-visible:outline-brand"
+        className="-ml-2.5 flex h-8 items-center gap-2 rounded-lg px-2.5 text-[13px] font-semibold text-gray-900 hover:bg-gray-100"
       >
         <Menu className="h-4 w-4" aria-hidden="true" /> All categories
       </button>
 
       {open && departments.length > 0 && (
-        <div className="absolute left-0 top-full z-50 mt-1 flex w-[min(1000px,calc(100vw-3rem))] overflow-hidden rounded-lg border border-gray-200 bg-white shadow-xl">
+        <div className="absolute left-0 top-full z-50 mt-1 flex w-[min(1000px,calc(100vw-3rem))] card overflow-hidden shadow-xl">
           <ul className="scroll-premium max-h-[70vh] w-60 shrink-0 border-r border-gray-100 py-2">
             {departments.map((d, i) => {
               const Icon = categoryIcon(d);
@@ -61,7 +61,7 @@ export default function MegaMenu({ departments = [] }) {
                     href={getCategoryRoute(d)}
                     onMouseEnter={() => setActive(i)}
                     onFocus={() => setActive(i)}
-                    className={`flex items-center gap-2.5 px-4 py-2 text-sm ${i === active ? 'bg-brand/5 font-semibold text-brand' : 'text-gray-800 hover:bg-gray-50'}`}
+                    className={`flex items-center gap-2.5 px-4 py-2 text-sm ${i === active ? 'bg-brand-soft font-semibold text-brand' : 'text-gray-800 hover:bg-gray-50'}`}
                   >
                     <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                     <span className="min-w-0 flex-1 truncate">{d.name}</span>
@@ -78,7 +78,7 @@ export default function MegaMenu({ departments = [] }) {
                 <p className="flex items-center gap-2 text-base font-semibold text-gray-900">
                   {current.name}
                   {current.same_day_only && (
-                    <span className="inline-flex items-center gap-1 rounded bg-green-50 px-1.5 py-0.5 text-[11px] font-medium text-green-800">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-brand-soft px-1.5 py-0.5 text-[11px] font-medium text-brand">
                       <Zap className="h-3 w-3" aria-hidden="true" /> Same-day only
                     </span>
                   )}

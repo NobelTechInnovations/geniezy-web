@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import ProductRow from './products/ProductRow';
 import { recommendationApi, eventApi } from '../../redux/services/apiService';
-import { getLocationFromLocalStorage } from './LocationDropdown';
+import { getLocationFromLocalStorage } from '../../services/deliveryLocation';
 import { getAnonymousId } from '../../services/browsingHistory/anonymousId';
 
 /**

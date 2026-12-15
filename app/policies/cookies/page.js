@@ -12,6 +12,7 @@ const ESSENTIAL = [
   ['Cart (browser database)', 'Remembers what is in your cart', 'Until you empty the cart or clear site data'],
   ['Delivery location (local storage)', 'Shows what can be delivered to you and how fast', 'Until you change it'],
   ['Your cookie choice (local storage)', 'Remembers the choice you made in the cookie banner', 'Until you change it'],
+  ['Sponsored product in the header (session storage)', 'Keeps the same sponsored product in the header while you move between pages', '15 minutes, or until you close the tab'],
   ['Tab ID (session storage)', 'Counts each sponsored-product click once, so sellers are not charged twice', 'Deleted when you close the tab'],
 ];
 
@@ -50,12 +51,13 @@ function StorageTable({ caption, rows }) {
 export default function CookiePolicyPage() {
   return (
     <PolicyPage
+      updated="15 December 2026"
       title="Cookie policy"
       intro="Cookies are small files a website stores in your browser. Oykloom also uses your browser’s local storage, session storage and database, which work the same way. This page lists all of them."
     >
-      <div className="mt-5 flex flex-wrap items-center gap-3 rounded-lg border border-gray-200 bg-gray-50 p-4 text-sm">
+      <div className="mt-5 flex flex-wrap items-center gap-3 rounded-xl border border-gray-200 bg-brand-faint p-4 text-sm">
         <p className="flex-1">You can change your choice at any time.</p>
-        <CookieSettingsButton className="min-h-11 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark">
+        <CookieSettingsButton className="btn min-h-11 px-4 text-sm">
           Open cookie settings
         </CookieSettingsButton>
       </div>

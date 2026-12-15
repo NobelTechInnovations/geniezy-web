@@ -57,6 +57,8 @@ const S3Image = ({
         <img
           src={failed ? fallbackSrc : src}
           alt={alt ?? 'Product image'}
+          loading="lazy"
+          decoding="async"
           width={width}
           height={height}
           className={`${loading ? 'opacity-0' : 'opacity-100'} transition-opacity duration-200 ${imgClassName}`}

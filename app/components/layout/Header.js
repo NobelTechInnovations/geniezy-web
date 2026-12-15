@@ -19,9 +19,17 @@ import { clearCart } from '../../services/indexedDB';
 import { getCategoryRoute } from '@/app/shared/utils/getCategoryRoute';
 import MenuSkeleton from '../skeletons/MenuSkeleton';
 import Logo from '../brand/Logo';
+import HeaderAd from '../ads/HeaderAd';
+
+const ACCOUNT_MENU = [
+  ['/account', 'Your account'],
+  ['/orders', 'Your orders'],
+  ['/returns', 'Returns & refunds'],
+  ['/account/complaints', 'Complaints'],
+  ['/wishlist', 'Wishlist'],
+];
 
 const Header = () => {
-  const [isScrolled, setIsScrolled] = useState(false);
   const { menu, loading } = useMenu();
   const departments = menu.departments;
   const dispatch = useDispatch();
@@ -34,12 +42,6 @@ const Header = () => {
 
   const pathname = usePathname();
   const router = useRouter();
-
-  useEffect(() => {
-    const handleScroll = () => setIsScrolled(window.scrollY > 50);
-    window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -66,15 +68,8 @@ const Header = () => {
     return () => window.removeEventListener('cartUpdate', handleCartUpdate);
   }, []);
 
-  // Only auto-open the drawer on desktop (/gp/cart route)
-  useEffect(() => {
-    const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
-    if (!isMobile && pathname === '/gp/cart' && cartItems.length > 0) {
-      setIsCartDrawerOpen(true);
-    } else {
-      setIsCartDrawerOpen(false);
-    }
-  }, [pathname, cartItems.length]);
+  // The drawer closes when the page changes ("Added to your cart" has its own buttons).
+  useEffect(() => { setIsCartDrawerOpen(false); }, [pathname]);
 
   const handleLogout = async () => {
     try {
@@ -103,132 +98,107 @@ const Header = () => {
 
   const cartCount = cartItems.reduce((n, item) => n + (Number(item.quantity) || 1), 0);
 
+  const iconButton = 'relative flex h-10 items-center justify-center rounded-lg px-2 text-gray-800 hover:bg-gray-100';
+
   return (
-    <header className="w-full bg-white border-b border-gray-100 sticky top-0 z-40 shadow-sm">
-      {/* Top promo bar — hidden on mobile to save vertical space */}
-      <div className="hidden md:block">
-        <TopBar isScrolled={isScrolled} />
-      </div>
+    <>
+      {/* Not part of the sticky header: it used to collapse while scrolling, which made the page jump. */}
+      <TopBar />
 
-      {/* ── Main header row ─────────────────────────────────────────── */}
-      <div className="w-full bg-white">
-        <div className="w-full px-3 md:px-4 lg:px-6 flex items-center gap-2 md:gap-4 h-14 md:h-16">
-
-          {/* Hamburger (mobile only) */}
-          <button
-            onClick={() => setIsMobileMenuOpen(true)}
-            aria-label="Open menu"
-            className="md:hidden flex items-center justify-center w-9 h-9 text-gray-700 shrink-0"
-          >
-            <FiMenu className="w-5 h-5" />
+      <header className="sticky top-0 z-40 w-full border-b border-gray-200 bg-white">
+        <div className="flex h-14 items-center gap-2 px-3 md:h-16 md:gap-3 md:px-4 lg:gap-4 lg:px-6">
+          <button type="button" onClick={() => setIsMobileMenuOpen(true)} aria-label="Open menu" className={`${iconButton} -ml-1.5 w-10 shrink-0 md:hidden`}>
+            <FiMenu className="h-5 w-5" />
           </button>
 
-          {/* Logo */}
           <Link href="/" className="shrink-0" aria-label="Oykloom home">
-            <Logo className="h-6 md:h-7 w-auto" />
+            <Logo className="h-8 w-auto md:h-10" />
           </Link>
 
-          {/* Location — desktop only */}
-          <div className="hidden md:block shrink-0">
+          <div className="hidden shrink-0 md:block">
             <LocationDropdown />
           </div>
 
-          {/* Search — takes remaining space */}
-          <div className="flex-1 min-w-0">
+          <div className="min-w-0 flex-1">
             <Search />
           </div>
 
-          {/* Right icons */}
-          <div className="flex items-center gap-3 md:gap-5 shrink-0">
-            {/* Wishlist */}
-            <Link href="/wishlist" aria-label="Wishlist" className="relative hidden sm:block">
-              <FiHeart className="w-5 h-5 md:w-6 md:h-6 text-gray-700" />
+          <div className="flex shrink-0 items-center gap-0.5 md:gap-1">
+            <Link href="/wishlist" aria-label="Wishlist" className={`${iconButton} hidden sm:flex`}>
+              <FiHeart className="h-5 w-5" />
             </Link>
 
-            {/* Cart */}
-            <button onClick={handleCartClick} aria-label="Cart" className="relative">
-              <FiShoppingBag className="w-5 h-5 md:w-6 md:h-6 text-gray-700" />
+            <button type="button" onClick={handleCartClick} aria-label={`Cart, ${cartCount} ${cartCount === 1 ? 'item' : 'items'}`} className={iconButton}>
+              <FiShoppingBag className="h-5 w-5" />
               {cartCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 bg-brand text-white rounded-full w-4 h-4 md:w-5 md:h-5 flex items-center justify-center text-[10px] md:text-xs font-bold">
-                  {cartCount > 9 ? '9+' : cartCount}
+                <span className="absolute right-0 top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1 text-[11px] font-semibold leading-none text-white ring-2 ring-white">
+                  {cartCount > 99 ? '99+' : cartCount}
                 </span>
               )}
             </button>
 
-            {/* User */}
-            <div className="flex items-center gap-1">
-              {isAuthenticated ? (
-                <div
-                  className="relative flex items-center cursor-pointer"
-                  onClick={() => setShowMenu(v => !v)}
-                  ref={menuRef}
-                >
-                  <FiUser className="w-5 h-5 md:w-6 md:h-6 text-gray-700" />
-                  <span className="hidden md:inline ml-1 text-sm font-semibold text-gray-900 max-w-[80px] truncate">
-                    {user?.name || user?.phone}
-                  </span>
-                  {showMenu && (
-                    <div className="absolute top-full right-0 mt-2 w-52 bg-white border border-gray-100 rounded-xl shadow-lg z-50 py-1 overflow-hidden">
-                      <Link href="/account" className="block px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">Your account</Link>
-                      <Link href="/orders" className="block px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">My Orders</Link>
-                      <Link href="/returns" className="block px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">Returns &amp; refunds</Link>
-                      <Link href="/complaints" className="block px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">Complaints</Link>
-                      <Link href="/wishlist" className="block px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50">Wishlist</Link>
-                      <div className="border-t border-gray-100 my-1" />
-                      <button onClick={handleLogout} className="block w-full text-left px-4 py-2.5 text-sm text-red-500 hover:bg-gray-50">
-                        Sign Out
-                      </button>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <Link
-                  href={`/login?redirect=${encodeURIComponent(pathname)}`}
-                  className="flex items-center gap-1 text-sm font-semibold text-gray-700 hover:text-brand transition-colors"
-                >
-                  <FiUser className="w-5 h-5 md:w-6 md:h-6" />
-                  <span className="hidden sm:inline">Sign In</span>
-                </Link>
-              )}
-            </div>
+            {isAuthenticated ? (
+              <div className="relative" ref={menuRef}>
+                <button type="button" onClick={() => setShowMenu((v) => !v)} aria-expanded={showMenu} aria-haspopup="menu" aria-label="Your account" className={iconButton}>
+                  <FiUser className="h-5 w-5" />
+                  <span className="ml-1.5 hidden max-w-[96px] truncate text-sm font-semibold lg:inline">{user?.name || user?.phone}</span>
+                </button>
+                {showMenu && (
+                  <div role="menu" className="card absolute right-0 top-full z-50 mt-1.5 w-56 overflow-hidden py-1.5 shadow-lg">
+                    {ACCOUNT_MENU.map(([href, label]) => (
+                      <Link key={href} role="menuitem" href={href} onClick={() => setShowMenu(false)} className="block px-4 py-2.5 text-sm text-gray-800 hover:bg-gray-100">{label}</Link>
+                    ))}
+                    <div className="my-1.5 border-t border-gray-200" />
+                    <button type="button" role="menuitem" onClick={handleLogout} className="block w-full px-4 py-2.5 text-left text-sm text-red-700 hover:bg-red-50">Sign out</button>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <Link href={`/login?redirect=${encodeURIComponent(pathname)}`} className={iconButton}>
+                <FiUser className="h-5 w-5" />
+                <span className="ml-1.5 hidden text-sm font-semibold sm:inline">Sign in</span>
+              </Link>
+            )}
           </div>
         </div>
-      </div>
 
-      {/* ── Desktop category nav bar ─────────────────────────────────── */}
-      {/* Hidden on mobile — categories are in the hamburger drawer instead */}
-      <div className="hidden md:block w-full bg-white border-t border-gray-100">
-        <div className="w-full px-4 lg:px-6 flex items-center gap-1 py-1">
-          <MegaMenu departments={departments} />
-          <nav aria-label="Departments" className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
-            {loading ? (
-              <MenuSkeleton />
-            ) : (
-              departments.map((category) => (
-                <Link
-                  key={category._id}
-                  href={getCategoryRoute(category)}
-                  className="whitespace-nowrap px-3 py-1.5 text-sm font-medium text-gray-700 rounded-md hover:bg-gray-100 hover:text-brand transition-colors shrink-0"
-                >
-                  {category.name}
-                </Link>
-              ))
-            )}
-          </nav>
+        {/* Departments; on phones they are in the side menu */}
+        <div className="hidden border-t border-gray-100 md:block">
+          <div className="flex h-11 items-center gap-1 px-4 lg:px-6">
+            <MegaMenu departments={departments} />
+            <nav aria-label="Departments" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto pr-6 [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] [scrollbar-width:none]">
+              {loading ? (
+                <MenuSkeleton />
+              ) : (
+                departments.map((category) => (
+                  <Link
+                    key={category._id}
+                    href={getCategoryRoute(category)}
+                    className="shrink-0 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-medium text-gray-700 hover:bg-gray-100 hover:text-brand"
+                  >
+                    {category.name}
+                  </Link>
+                ))
+              )}
+            </nav>
+            <HeaderAd />
+          </div>
         </div>
+      </header>
+
+      {/* Where it is delivered, in sight on phones too; scrolls away with the page */}
+      <div className="border-b border-gray-200 bg-brand-faint md:hidden">
+        <LocationDropdown variant="strip" />
       </div>
 
-      {/* Cart drawer (desktop only) */}
       <SideDrawer isOpen={isCartDrawerOpen} onClose={() => setIsCartDrawerOpen(false)} cartItems={cartItems} />
-
-      {/* Mobile menu drawer */}
       <MobileMenuDrawer
         isOpen={isMobileMenuOpen}
         onClose={() => setIsMobileMenuOpen(false)}
         categories={departments}
         loading={loading}
       />
-    </header>
+    </>
   );
 };
 

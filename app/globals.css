@@ -2,39 +2,188 @@
 
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #10211b;
+  /* Height of the sticky header; filters, galleries and order summaries stick below it. */
+  --header-h: 57px;
+}
+@media (min-width: 48rem) {
+  :root { --header-h: 110px; }
+}
 
-  /* Brand tokens: the marketplace red lives here only. Use bg-brand /
-     text-brand / border-brand (and -dark, -soft), never a hex in a class.
-     White text on brand is 5.2:1 and on brand-dark 7:1 (WCAG AA).
-     Blue stays for information notices and order-status tones. */
-  --color-brand: #d71920;
-  --color-brand-dark: #b3141a;
-  --color-brand-soft: #fdeced;
-  --radius-card: 0.5rem;
+/*
+ * Oyklane's look (oyklane-admin packages/ui/src/theme), shared with the
+ * seller panel: green for actions and links, warm greys for text and lines,
+ * light shadows, lime for small highlights. Use bg-brand / text-brand /
+ * border-brand (and -dark, -soft, -faint), never a hex in a class.
+ * Contrast: white on brand 9.4:1, grey-500 on white 5:1 (the palest for text;
+ * grey-400 is for lines and icons).
+ *   canvas      page background behind cards
+ *   info-*      blue, only for information notices and order-status chips
+ */
+@theme {
+  --color-brand: #0b503d;
+  --color-brand-dark: #073b2c;
+  --color-brand-darker: #062e22;
+  --color-brand-soft: #e4efe8;
+  --color-brand-faint: #f3f8f4;
+  --color-lime: #dcf26c;
+  --color-canvas: #fbfbf7;
+  --color-tile: #f6f7f1;
+
+  --color-blue-50: #f3f8f4;
+  --color-blue-100: #e4efe8;
+  --color-blue-200: #c6ddcf;
+  --color-blue-300: #9cc2ab;
+  --color-blue-400: #5e9a7a;
+  --color-blue-500: #1c6b4f;
+  --color-blue-600: #0b503d;
+  --color-blue-700: #0b503d;
+  --color-blue-800: #073b2c;
+  --color-blue-900: #04241a;
+
+  --color-info-50: #eff6ff;
+  --color-info-100: #dbeafe;
+  --color-info-200: #bfdbfe;
+  --color-info-600: #2563eb;
+  --color-info-700: #1d4ed8;
+  --color-info-800: #1e40af;
+
+  --color-gray-50: #f9faf5;
+  --color-gray-100: #f1f3ea;
+  --color-gray-200: #e3e5da;
+  --color-gray-300: #cdd2c5;
+  --color-gray-400: #98a093;
+  --color-gray-500: #66716a;
+  --color-gray-600: #56615a;
+  --color-gray-700: #3b4640;
+  --color-gray-800: #22302a;
+  --color-gray-900: #10211b;
+  --color-gray-950: #0a1612;
+
+  --shadow-2xs: 0 1px 0 rgba(16, 33, 27, 0.04);
+  --shadow-xs: 0 1px 2px 0 rgba(16, 33, 27, 0.04);
+  --shadow-sm: 0 1px 2px 0 rgba(16, 33, 27, 0.04), 0 1px 3px 0 rgba(16, 33, 27, 0.04);
+  --shadow-md: 0 4px 16px -4px rgba(16, 33, 27, 0.1), 0 2px 4px -2px rgba(16, 33, 27, 0.06);
+  --shadow-lg: 0 10px 28px -10px rgba(16, 33, 27, 0.25), 0 2px 6px rgba(16, 33, 27, 0.06);
+  --shadow-xl: 0 16px 40px -16px rgba(16, 33, 27, 0.3), 0 2px 8px rgba(16, 33, 27, 0.06);
+  --shadow-2xl: 0 24px 56px -20px rgba(16, 33, 27, 0.32), 0 4px 12px rgba(16, 33, 27, 0.06);
+
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 10px;
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-brand: var(--color-brand);
-  --color-brand-dark: var(--color-brand-dark);
-  --color-brand-soft: var(--color-brand-soft);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-/* @media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-} */
+html { accent-color: var(--color-brand); }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  letter-spacing: -0.006em;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection { background: #e7f6a8; color: #10211b; }
+
+@layer base {
+  h1, h2, h3 { letter-spacing: -0.018em; }
+
+  /* Buttons, links and fields settle softly instead of snapping. */
+  a, button, input, select, textarea, summary {
+    transition-property: color, background-color, border-color, box-shadow, opacity;
+    transition-duration: 0.15s;
+    transition-timing-function: ease;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  /* Borders without a colour class take the warm grey. */
+  *,
+  ::before,
+  ::after,
+  ::backdrop,
+  ::file-selector-button {
+    border-color: var(--color-gray-200);
+  }
+}
+
+@layer components {
+  /* Surfaces and controls, as in the Oyklane dashboard. Layout classes
+     (size, padding, width) go next to them. */
+  .card {
+    background: #fff;
+    border: 1px solid var(--color-gray-200);
+    border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(16, 33, 27, 0.03);
+  }
+  .btn,
+  .btn-plain {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border-radius: 10px;
+    font-weight: 550;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .btn {
+    background: var(--color-brand);
+    color: #fff;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 1px var(--color-brand-dark), 0 1px 2px rgba(7, 59, 44, 0.25);
+  }
+  .btn:hover { background: var(--color-brand-dark); }
+  .btn:active { background: var(--color-brand-darker); }
+  .btn:disabled { background: #e6e8df; color: #7a847c; box-shadow: none; cursor: not-allowed; }
+  .btn-plain {
+    background: #fff;
+    color: var(--color-gray-900);
+    border: 1px solid #d3d7ca;
+    box-shadow: 0 1px 0 rgba(16, 33, 27, 0.04);
+  }
+  .btn-plain:hover { background: #f7f8f1; border-color: #bfc5b6; }
+  .btn-plain:disabled { color: #98a093; cursor: not-allowed; }
+  .field {
+    width: 100%;
+    background: #fff;
+    color: var(--color-gray-900);
+    border: 1px solid #d3d7ca;
+    border-radius: 10px;
+  }
+  .field::placeholder { color: var(--color-gray-500); }
+  .field:hover { border-color: #b3b9aa; }
+  .field:focus,
+  .field:focus-within {
+    outline: none;
+    border-color: var(--color-brand);
+    box-shadow: 0 0 0 3px rgba(11, 80, 61, 0.14);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .product-image::after {
@@ -60,12 +209,12 @@ body {
 }
 .scroll-premium:hover,
 .scroll-premium:focus-within {
-  scrollbar-color: rgb(0 75 173 / 0.28) transparent;
+  scrollbar-color: rgb(16 33 27 / 0.22) transparent;
 }
 .scroll-premium::-webkit-scrollbar { width: 6px; height: 6px; }
 .scroll-premium::-webkit-scrollbar-track { background: transparent; }
 .scroll-premium::-webkit-scrollbar-thumb { background: transparent; border-radius: 9999px; }
-.scroll-premium:hover::-webkit-scrollbar-thumb { background: rgb(0 75 173 / 0.28); }
+.scroll-premium:hover::-webkit-scrollbar-thumb { background: rgb(16 33 27 / 0.22); }
 
 .scroll-fade[data-fade="top"] {
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 32px);
@@ -91,7 +240,7 @@ body {
   width: 1.125rem;
   height: 1.125rem;
   margin: 0;
-  border: 1.5px solid #b9c0cc;
+  border: 1.5px solid #b3b9aa;
   background: #fff center / 0.8rem no-repeat;
   cursor: pointer;
   transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s;

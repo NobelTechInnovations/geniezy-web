@@ -1,22 +1,63 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { LocateFixed } from 'lucide-react';
 import api from '../redux/services/apiService';
+import { locateBuyer, placeOfPincode } from '../services/deliveryLocation';
 
 const EMPTY = { address: '', landmark: '', city: '', state: '', pincode: '', addressType: 'home', isDefault: true };
 
-const inputClass =
-  'w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand focus:border-transparent';
+const inputClass = 'field px-3 py-2 text-sm';
 
 /**
- * New delivery address. Saves to the buyer's account (the server also finds
- * the address on the map, which decides same-day vs standard delivery) and
- * hands the saved address back through onSaved.
+ * New delivery address. "Use my current location" fills it in and keeps the
+ * exact point; a pincode fills in the city and state. Saves to the buyer's
+ * account (the server checks the point, or finds the address on the map: that
+ * decides same-day vs standard delivery) and hands it back through onSaved.
+ *   near  the place chosen in the header: its city, state and pincode are the
+ *         starting point of a first address
  */
-export default function AddressForm({ onSaved, onCancel, makeDefault = true }) {
-  const [form, setForm] = useState({ ...EMPTY, isDefault: makeDefault });
+export default function AddressForm({ onSaved, onCancel, makeDefault = true, near = null }) {
+  const start = near?.pincode && near.city ? { city: near.city, state: near.state || '', pincode: near.pincode } : null;
+  const [form, setForm] = useState({ ...EMPTY, isDefault: makeDefault, ...start });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [locating, setLocating] = useState(false);
+  const [note, setNote] = useState(start ? 'City and pincode are from your delivery location. Change them if this order goes somewhere else.' : '');
+  const [point, setPoint] = useState(null); // from the device, for this pincode only
+  const lastPin = useRef(start?.pincode || '');
+
+  const locate = async () => {
+    setLocating(true);
+    setError('');
+    setNote('');
+    try {
+      const p = await locateBuyer();
+      if (!p.address) throw new Error('We found you, but this spot has no address on the map. Type it below.');
+      // City, state and pincode have their own boxes.
+      const street = p.address.replace(/\s*\d{6}$/, '').split(', ').filter((x) => x !== p.city && x !== p.state).join(', ');
+      lastPin.current = p.pincode || '';
+      setForm((f) => ({ ...f, address: street || f.address, city: p.city || f.city, state: p.state || f.state, pincode: p.pincode || f.pincode }));
+      setPoint(p.rough ? null : { latitude: p.latitude, longitude: p.longitude, pincode: p.pincode || '' });
+      setNote(p.rough
+        ? `Your device could only place you within about ${p.rough} km. Check every line.`
+        : `Add your flat or house number${p.sure ? '' : ' and check the pincode'}.`);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLocating(false);
+    }
+  };
+
+  const setPincode = async (value) => {
+    const pincode = value.replace(/\D/g, '');
+    setForm((f) => ({ ...f, pincode }));
+    if (pincode.length !== 6 || pincode === lastPin.current) return;
+    lastPin.current = pincode;
+    const place = await placeOfPincode(pincode).catch(() => null);
+    if (!place || lastPin.current !== pincode) return;
+    setForm((f) => ({ ...f, city: f.city.trim() || place.city, state: f.state.trim() || place.state }));
+  };
 
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value }));
 
@@ -36,7 +77,12 @@ export default function AddressForm({ onSaved, onCancel, makeDefault = true }) {
       const token = localStorage.getItem('geniezy_token');
       const response = await api.post(
         '/v1/shop/auth/add-address',
-        { ...form, pincode: form.pincode.trim(), country: 'India' },
+        {
+          ...form,
+          pincode: form.pincode.trim(),
+          country: 'India',
+          ...(point && { latitude: point.latitude, longitude: point.longitude }),
+        },
         { headers: { Authorization: `Bearer ${token}` } },
       );
       if (!response.data?.success) throw new Error(response.data?.message);
@@ -50,33 +96,41 @@ export default function AddressForm({ onSaved, onCancel, makeDefault = true }) {
 
   return (
     <form onSubmit={submit} className="space-y-3" noValidate>
-      {error && <p className="text-xs text-red-600 bg-red-50 border border-red-100 rounded-md px-3 py-2">{error}</p>}
+      {error && <p role="alert" className="text-xs text-red-800 bg-red-50 border border-red-200 rounded-lg px-3 py-2">{error}</p>}
+
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+        <button type="button" onClick={locate} disabled={locating || saving} className="btn-plain h-10 px-4 text-sm">
+          <LocateFixed className="h-4 w-4 text-brand" aria-hidden="true" />
+          {locating ? 'Finding you…' : 'Use my current location'}
+        </button>
+        {note && <p role="status" className="text-xs text-gray-600">{note}</p>}
+      </div>
 
       <div>
-        <label htmlFor="addr-line" className="block text-xs font-medium text-gray-700 mb-1">Flat, house no., building, street, area</label>
+        <label htmlFor="addr-line" className="mb-1 block text-[13px] font-medium text-gray-800">Flat, house no., building, street, area</label>
         <textarea id="addr-line" rows={2} value={form.address} onChange={set('address')} className={inputClass} autoComplete="street-address" required />
       </div>
       <div>
-        <label htmlFor="addr-landmark" className="block text-xs font-medium text-gray-700 mb-1">Landmark <span className="text-gray-400">(optional)</span></label>
+        <label htmlFor="addr-landmark" className="mb-1 block text-[13px] font-medium text-gray-800">Landmark <span className="text-gray-500">(optional)</span></label>
         <input id="addr-landmark" value={form.landmark} onChange={set('landmark')} className={inputClass} />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
         <div>
-          <label htmlFor="addr-city" className="block text-xs font-medium text-gray-700 mb-1">City</label>
+          <label htmlFor="addr-city" className="mb-1 block text-[13px] font-medium text-gray-800">City</label>
           <input id="addr-city" value={form.city} onChange={set('city')} className={inputClass} autoComplete="address-level2" required />
         </div>
         <div>
-          <label htmlFor="addr-state" className="block text-xs font-medium text-gray-700 mb-1">State</label>
+          <label htmlFor="addr-state" className="mb-1 block text-[13px] font-medium text-gray-800">State</label>
           <input id="addr-state" value={form.state} onChange={set('state')} className={inputClass} autoComplete="address-level1" required />
         </div>
         <div>
-          <label htmlFor="addr-pin" className="block text-xs font-medium text-gray-700 mb-1">Pincode</label>
+          <label htmlFor="addr-pin" className="mb-1 block text-[13px] font-medium text-gray-800">Pincode</label>
           <input
             id="addr-pin"
             inputMode="numeric"
             maxLength={6}
             value={form.pincode}
-            onChange={(e) => setForm((f) => ({ ...f, pincode: e.target.value.replace(/\D/g, '') }))}
+            onChange={(e) => setPincode(e.target.value)}
             className={inputClass}
             autoComplete="postal-code"
             required
@@ -86,23 +140,23 @@ export default function AddressForm({ onSaved, onCancel, makeDefault = true }) {
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2" role="radiogroup" aria-label="Address type">
           {['home', 'work', 'other'].map((t) => (
-            <label key={t} className={`text-xs px-3 py-1 rounded-full border cursor-pointer capitalize ${form.addressType === t ? 'border-brand bg-blue-50 text-brand' : 'border-gray-200 text-gray-600'}`}>
+            <label key={t} className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium capitalize has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${form.addressType === t ? 'border-brand bg-brand-soft text-brand' : 'border-gray-300 text-gray-700 hover:border-gray-400'}`}>
               <input type="radio" name="addressType" value={t} checked={form.addressType === t} onChange={set('addressType')} className="sr-only" />
               {t}
             </label>
           ))}
         </div>
-        <label className="flex items-center gap-2 text-xs text-gray-600">
-          <input type="checkbox" checked={form.isDefault} onChange={set('isDefault')} />
+        <label className="flex items-center gap-2 text-[13px] text-gray-700">
+          <input type="checkbox" checked={form.isDefault} onChange={set('isDefault')} className="check-premium" />
           Use as my default address
         </label>
       </div>
       <div className="flex gap-2 pt-1">
-        <button type="submit" disabled={saving} className="bg-brand text-white px-6 py-2 rounded-full text-sm font-semibold hover:bg-brand-dark disabled:opacity-60">
+        <button type="submit" disabled={saving} className="btn h-10 px-6 text-sm">
           {saving ? 'Saving…' : 'Save address'}
         </button>
         {onCancel && (
-          <button type="button" onClick={onCancel} className="px-4 py-2 rounded-full text-sm text-gray-600 hover:bg-gray-100">
+          <button type="button" onClick={onCancel} className="btn-plain h-10 px-5 text-sm">
             Cancel
           </button>
         )}

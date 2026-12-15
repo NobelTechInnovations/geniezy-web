@@ -43,7 +43,7 @@ const getVersionedEndpoint = (version, service, endpoint) => {
 // Every filter/sort the listing engine understands (category, search, browse).
 const LISTING_KEYS = [
   'lat', 'lng', 'includeOutOfRange', 'anonId', 'brand', 'minPrice', 'maxPrice', 'discount',
-  'inStock', 'delivery', 'sub', 'attrs', 'sort', 'page', 'limit', 'category',
+  'inStock', 'delivery', 'sub', 'attrs', 'sort', 'page', 'limit', 'category', 'adSlots',
 ];
 const listingParams = (params = {}) => Object.fromEntries(
   LISTING_KEYS.filter((k) => params[k] !== undefined && params[k] !== null && params[k] !== '').map((k) => [k, params[k]]),
@@ -242,10 +242,6 @@ export const productApi = {
       }
 
       const { pid, type, p_sku } = queryParams;
-      if (!pid) {
-        throw new Error('Product ID is required');
-      }
-
       const endpoint = getVersionedEndpoint('v1', 'catalog', `listing/${gspin}/images`);
       
       const response = await api.get(endpoint, {
@@ -416,6 +412,21 @@ export const adApi = {
       // best-effort: never block the buyer
     }
   },
+  /**
+   * One sponsored space of the website ([] when no campaign fits, or on any error).
+   * @param {'header'|'menu'|'strip'|'sidebar'|'spotlight'|'row'|'footer'} params.space
+   * Also category, q or product (what the page is about), exclude (ids already shown), lat, lng, anonId.
+   */
+  space: async ({ exclude = [], ...params } = {}, version = 'v1') => {
+    try {
+      const response = await api.get(getVersionedEndpoint(version, 'ads', 'space'), {
+        params: { ...params, exclude: exclude.slice(0, 60).join(',') || undefined, includeOutOfRange: true },
+      });
+      return response.data?.data?.sponsored || [];
+    } catch {
+      return [];
+    }
+  },
   /** Sponsored listings from the categories of the cart's products: [] when none run (or on any error). */
   cart: async (productIds, { lat, lng, anonId } = {}, version = 'v1') => {
     if (!productIds?.length) return [];
@@ -505,7 +516,8 @@ export const homeFeedApi = {
 export const recommendationApi = {
   /**
    * @param {Object} params
-   * @param {'home'|'category'|'search'|'pdp'|'cart'} params.context
+   * @param {'home'|'category'|'search'|'pdp'|'cart'|'results'} params.context
+   * @param {string} [params.shown] - results: ids of the products on the page, comma-separated
    * @param {string} [params.categoryId]
    * @param {string} [params.productId]
    * @param {string} [params.searchQuery]
@@ -517,10 +529,10 @@ export const recommendationApi = {
   getRecommendations: async (params = {}, version = 'v1') => {
     try {
       const endpoint = getVersionedEndpoint(version, 'recommendations', '');
-      const { context, categoryId, productId, searchQuery, cartProductIds, lat, lng, anonId, includeOutOfRange } = params;
+      const { context, categoryId, productId, searchQuery, cartProductIds, shown, lat, lng, anonId, includeOutOfRange } = params;
       const response = await api.get(endpoint, {
         params: {
-          context, categoryId, productId, searchQuery, lat, lng, anonId, includeOutOfRange,
+          context, categoryId, productId, searchQuery, shown, lat, lng, anonId, includeOutOfRange,
           cartProductIds: Array.isArray(cartProductIds) ? cartProductIds.join(',') : cartProductIds,
         },
       });

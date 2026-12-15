@@ -170,18 +170,18 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center px-4 py-12">
+    <div className="min-h-screen bg-canvas flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-sm">
         {/* Logo */}
-        <div className="text-center mb-8">
-          <Link href="/" aria-label="Oykloom home" className="inline-flex justify-center"><Logo className="h-9 w-auto" /></Link>
-          <p className="text-sm text-gray-500 mt-1">Shop smarter, deliver faster</p>
+        <div className="mb-6 text-center">
+          <Link href="/" aria-label="Oykloom home" className="inline-flex justify-center"><Logo className="h-14 w-auto" /></Link>
+          
         </div>
 
-        <div className="bg-white rounded-2xl border border-gray-100 shadow-sm px-6 py-7">
+        <div className="card px-6 py-7">
           {!showProfileForm ? (
             <>
-              <h1 className="text-lg font-bold text-gray-900 mb-1">{showOtpInput ? 'Enter the code' : 'Sign in or create account'}</h1>
+              <h1 className="mb-1 text-lg font-semibold text-gray-900">{showOtpInput ? 'Enter the code' : 'Sign in or create account'}</h1>
               <p className="text-sm text-gray-600 mb-5">{showOtpInput ? 'We sent a 6-digit code by SMS.' : 'One number for shopping, orders and returns. New here? We create your account.'}</p>
 
               {error && (
@@ -193,8 +193,8 @@ function LoginForm() {
               {!showOtpInput ? (
                 <form onSubmit={handlePhoneSubmit} className="flex flex-col gap-3" noValidate>
                   <label htmlFor="login-phone" className="text-sm font-medium text-gray-800">Mobile number</label>
-                  <div className="flex items-center border border-gray-300 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-brand/30 focus-within:border-brand transition-all">
-                    <span className="px-3 text-sm text-gray-500 shrink-0 border-r border-gray-200 py-3">+91</span>
+                  <div className="field flex items-center overflow-hidden">
+                    <span className="shrink-0 border-r border-gray-200 px-3 py-3 text-sm text-gray-600">+91</span>
                     <input
                       id="login-phone"
                       type="tel"
@@ -212,11 +212,11 @@ function LoginForm() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full py-3 rounded-xl bg-brand hover:bg-brand-dark text-white font-semibold text-sm transition-colors disabled:opacity-60"
+                    className="btn w-full py-3 text-sm"
                   >
                     {loading ? 'Sending OTP…' : 'Continue'}
                   </button>
-                  <p className="text-xs text-center text-gray-500">
+                  <p className="text-xs text-center text-gray-600">
                     By continuing you agree to our{' '}
                     <Link href="/policies/terms" className="font-medium text-brand hover:underline">Terms of use</Link>
                     {' '}and{' '}
@@ -226,7 +226,7 @@ function LoginForm() {
               ) : (
                 <form onSubmit={handleOtpSubmit} className="flex flex-col gap-3">
                   {devOtpHint && (
-                    <p className="text-xs text-center bg-yellow-50 border border-yellow-200 text-yellow-800 rounded-lg px-3 py-2">
+                    <p className="text-xs text-center rounded-lg border border-amber-200 bg-amber-50 text-amber-900 px-3 py-2">
                       Dev mode — OTP: <strong>{devOtpHint}</strong>
                     </p>
                   )}
@@ -239,7 +239,7 @@ function LoginForm() {
                     autoFocus
                     value={otp}
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none tracking-[0.3em] font-mono text-center"
+                    className="field px-4 py-3 text-sm tracking-[0.3em] font-mono text-center"
                     placeholder="Enter 6-digit OTP"
                     required
                     pattern="[0-9]{6}"
@@ -249,7 +249,7 @@ function LoginForm() {
                   <button
                     type="submit"
                     disabled={loading}
-                    className="w-full py-3 rounded-xl bg-brand hover:bg-brand-dark text-white font-semibold text-sm transition-colors disabled:opacity-60"
+                    className="btn w-full py-3 text-sm"
                   >
                     {loading ? 'Verifying…' : 'Verify and continue'}
                   </button>
@@ -257,7 +257,7 @@ function LoginForm() {
                     <button
                       type="button"
                       onClick={() => { setShowOtpInput(false); setOtp(''); setError(''); }}
-                      className="min-h-11 text-sm text-gray-600 hover:text-brand transition-colors"
+                      className="min-h-11 text-sm text-gray-700 hover:text-brand"
                     >
                       Change number
                     </button>
@@ -265,7 +265,7 @@ function LoginForm() {
                       type="button"
                       onClick={() => handlePhoneSubmit()}
                       disabled={resendIn > 0 || loading}
-                      className="min-h-11 text-sm font-medium text-brand hover:underline disabled:text-gray-400 disabled:no-underline"
+                      className="min-h-11 text-sm font-medium text-brand hover:underline disabled:text-gray-500 disabled:no-underline"
                     >
                       {resendIn > 0 ? `Resend code in ${resendIn}s` : 'Resend code'}
                     </button>
@@ -273,13 +273,13 @@ function LoginForm() {
                 </form>
               )}
 
-              <p className="text-xs text-center text-gray-500 mt-5 leading-relaxed">
+              <p className="text-xs text-center text-gray-600 mt-5 leading-relaxed">
                 <Link href="/help" className="underline hover:text-brand">Need help signing in?</Link>
               </p>
             </>
           ) : (
             <>
-              <h1 className="text-lg font-bold text-gray-900 mb-1">Welcome to Oykloom</h1>
+              <h1 className="mb-1 text-lg font-semibold text-gray-900">Welcome to Oykloom</h1>
               <p className="text-sm text-gray-600 mb-5">Tell us your name for deliveries. Email is optional, for order updates.</p>
 
               {error && (
@@ -295,7 +295,7 @@ function LoginForm() {
                   type="text"
                   autoComplete="name"
                   placeholder="e.g. Priya Sharma"
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
+                  className="field px-4 py-3 text-sm"
                   value={profile.name}
                   onChange={e => setProfile({ ...profile, name: e.target.value })}
                   required
@@ -306,14 +306,14 @@ function LoginForm() {
                   type="email"
                   autoComplete="email"
                   placeholder="you@example.com"
-                  className="w-full px-4 py-3 border border-gray-300 rounded-xl text-sm focus:ring-2 focus:ring-brand/30 focus:border-brand outline-none"
+                  className="field px-4 py-3 text-sm"
                   value={profile.email}
                   onChange={e => setProfile({ ...profile, email: e.target.value })}
                 />
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full py-3 rounded-xl bg-brand hover:bg-brand-dark text-white font-semibold text-sm transition-colors disabled:opacity-60"
+                  className="btn w-full py-3 text-sm"
                 >
                   {loading ? 'Saving…' : 'Save and continue'}
                 </button>
@@ -329,7 +329,7 @@ function LoginForm() {
 // useSearchParams needs Suspense in the App Router
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-gray-50 flex items-center justify-center"><p className="text-gray-400 text-sm">Loading…</p></div>}>
+    <Suspense fallback={<div className="min-h-screen bg-canvas flex items-center justify-center"><p className="text-sm text-gray-600">Loading…</p></div>}>
       <LoginForm />
     </Suspense>
   );

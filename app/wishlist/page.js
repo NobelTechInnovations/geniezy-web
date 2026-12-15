@@ -64,39 +64,40 @@ export default function WishlistPage() {
   };
 
   return (
-    <main className="max-w-6xl mx-auto px-4 py-6 min-h-screen">
-      <h1 className="text-2xl font-bold text-gray-900 mb-6 flex items-center gap-2">
-        <FiHeart className="text-red-500" /> My Wishlist
+    <main className="min-h-screen bg-canvas"><div className="w-full px-3 py-5 sm:px-4 sm:py-6 lg:px-6">
+      <h1 className="mb-5 flex items-center gap-2 text-xl font-semibold text-gray-900 sm:text-2xl">
+        <FiHeart className="text-brand" aria-hidden="true" /> Your wishlist
       </h1>
 
       {loading && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 2xl:grid-cols-6">
           {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-56" rounded="rounded-lg" />
+            <Skeleton key={i} className="h-64" rounded="rounded-2xl" />
           ))}
         </div>
       )}
 
       {!loading && error && (
-        <div className="text-red-500">{error}</div>
+        <p role="alert" className="card p-6 text-center text-sm text-red-700">{error}</p>
       )}
 
       {!loading && !error && items.length === 0 && (
-        <div className="flex flex-col items-center justify-center py-20 text-center">
-          <FiHeart className="w-12 h-12 text-gray-300 mb-3" />
-          <p className="text-gray-600 mb-4">Your wishlist is empty.</p>
-          <Link href="/" className="text-brand font-semibold hover:underline">Continue shopping</Link>
+        <div className="card flex flex-col items-center justify-center px-6 py-16 text-center">
+          <FiHeart className="mb-3 h-10 w-10 text-gray-400" aria-hidden="true" />
+          <p className="mb-5 text-sm text-gray-600">Your wishlist is empty. Tap the heart on a product to keep it here.</p>
+          <Link href="/" className="btn min-h-11 px-6 text-sm">Continue shopping</Link>
         </div>
       )}
 
       {!loading && !error && items.length > 0 && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 2xl:grid-cols-6">
           {items.map((item) => (
-            <div key={item._id} className="relative border border-gray-100 rounded-lg p-2 flex flex-col">
+            <div key={item._id} className="relative flex flex-col rounded-xl border border-gray-200 bg-white p-2.5 transition-shadow hover:border-gray-300 hover:shadow-md">
               <button
+                type="button"
                 onClick={() => handleRemove(item)}
-                aria-label="Remove from wishlist"
-                className="absolute top-3 right-3 z-10 bg-white/90 rounded-full p-1 text-gray-500 hover:text-red-500 shadow"
+                aria-label={`Remove ${item.productDetails?.title || 'product'} from your wishlist`}
+                className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:text-red-600"
               >
                 <FiX className="w-4 h-4" />
               </button>
@@ -110,29 +111,25 @@ export default function WishlistPage() {
                 })}
                 className="flex flex-col flex-1"
               >
-                <div className="border border-gray-100 rounded-lg p-2 mb-2">
-                  <S3Image
-                    src={item.productDetails?.image || "https://placehold.co/300"}
-                    alt={item.productDetails?.title || "Product"}
-                    className="w-full h-full aspect-square object-contain"
-                  />
+                <div className="mb-2.5 aspect-square overflow-hidden rounded-lg bg-tile">
+                  <S3Image src={item.productDetails?.image} alt="" className="h-full w-full p-2.5" imgClassName="mix-blend-multiply" />
                 </div>
-                <h3 className="text-sm font-semibold text-gray-900 line-clamp-2 mb-1">
+                <h3 className="mb-1 line-clamp-2 text-[13.5px] leading-5 text-gray-800">
                   {item.productDetails?.title}
                 </h3>
                 {item.productDetails?.price != null && (
-                  <span className="text-md font-semibold text-gray-800">
+                  <span className="text-[17px] font-semibold tracking-tight text-gray-900">
                     {formatIndianPrice(item.productDetails.price)}
                   </span>
                 )}
                 {item.productDetails?.sellerName && (
-                  <span className="text-xs text-gray-500 mt-1">Sold by {item.productDetails.sellerName}</span>
+                  <span className="mt-1 text-xs text-gray-600">Sold by {item.productDetails.sellerName}</span>
                 )}
               </Link>
             </div>
           ))}
         </div>
       )}
-    </main>
+    </div></main>
   );
 }

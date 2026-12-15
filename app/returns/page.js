@@ -32,7 +32,7 @@ export default function ReturnsPage() {
   }, [router]);
 
   return (
-    <main className="bg-gray-50 min-h-screen">
+    <main className="bg-canvas min-h-screen">
       <div className="container mx-auto max-w-4xl px-4 py-6">
         <Link href="/orders" className="inline-flex min-h-11 items-center gap-1 text-sm text-brand hover:underline">
           <FiChevronLeft aria-hidden="true" /> Your orders
@@ -47,17 +47,17 @@ export default function ReturnsPage() {
 
         <div className="mt-5">
           {error ? (
-            <p role="alert" className="rounded-xl border border-red-100 bg-white p-6 text-center text-sm text-red-600">{error}</p>
+            <p role="alert" className="card p-6 text-center text-sm text-red-600">{error}</p>
           ) : !orders ? (
             <div className="space-y-4" aria-busy="true" aria-label="Loading returns">
-              {[0, 1].map((i) => <div key={i} className="h-36 animate-pulse rounded-xl bg-gray-200" />)}
+              {[0, 1].map((i) => <div key={i} className="h-36 animate-pulse rounded-2xl bg-gray-100" />)}
             </div>
           ) : orders.length === 0 ? (
-            <div className="flex flex-col items-center rounded-xl border border-gray-100 bg-white py-14 text-center shadow-sm">
+            <div className="card flex flex-col items-center py-14 text-center">
               <FiRotateCcw className="mb-3 text-4xl text-gray-300" aria-hidden="true" />
               <h2 className="text-lg font-semibold text-gray-700">No returns or refunds</h2>
               <p className="mt-1 max-w-sm text-sm text-gray-500">To return something, open a delivered order and choose Return items.</p>
-              <Link href="/orders" className="mt-5 inline-flex min-h-11 items-center rounded-full bg-brand px-6 text-sm font-semibold text-white hover:bg-brand-dark">
+              <Link href="/orders" className="btn mt-5 min-h-11 px-6 text-sm">
                 Go to your orders
               </Link>
             </div>
@@ -70,9 +70,9 @@ export default function ReturnsPage() {
                 const first = (r?.items?.[0]?.name) || o.items?.[0]?.product_instance?.name || "Order";
                 const img = o.items?.[0]?.product_instance?.image;
                 return (
-                  <li key={o._id} className="overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm">
+                  <li key={o._id} className="card overflow-hidden">
                     <Link href={`/orders/${o._id}`} className="flex items-start gap-4 p-5 hover:bg-gray-50">
-                      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-gray-100 bg-gray-50">
+                      <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-white">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         {img ? <img src={img} alt="" className="h-full w-full object-contain" /> : <FiPackage className="text-2xl text-gray-300" aria-hidden="true" />}
                       </div>
@@ -83,14 +83,14 @@ export default function ReturnsPage() {
                           </p>
                           {stage && <span className={`rounded-full px-3 py-1 text-xs font-semibold ${stage.tone}`}>{stage.label}</span>}
                         </div>
-                        <p className="mt-0.5 text-xs text-gray-500">Order #{o.order_number}{r?.requested_at ? ` · requested ${shortDate(r.requested_at)}` : ""}</p>
+                        <p className="mt-0.5 text-xs text-gray-600">Order #{o.order_number}{r?.requested_at ? ` · requested ${shortDate(r.requested_at)}` : ""}</p>
 
                         {stage && stage.step >= 0 && r && (
                           <ol className="mt-3 grid grid-cols-5 gap-1" aria-label="Return progress">
                             {RETURN_STEPS.map((label, i) => (
                               <li key={label}>
                                 <span className={`block h-1.5 rounded-full ${i <= stage.step ? "bg-brand" : "bg-gray-200"}`} />
-                                <span className={`mt-1 block text-[11px] leading-tight ${i <= stage.step ? "text-gray-900" : "text-gray-400"}`}>{label}</span>
+                                <span className={`mt-1 block text-[11px] leading-tight ${i <= stage.step ? "text-gray-900" : "text-gray-500"}`}>{label}</span>
                               </li>
                             ))}
                           </ol>

@@ -1,16 +1,24 @@
 "use client"
 
-import { useRef } from 'react';
+import { useState } from 'react';
 import Link from 'next/link';
-import { Zap, Truck } from 'lucide-react';
+import { Zap, Truck, Store } from 'lucide-react';
 import { formatRupees } from '@/app/shared/utils/priceFormat';
 import S3Image from '@/app/shared/utils/S3Image';
 import { getProductRoute } from '@/app/shared/utils/getProductRoute';
+import { swatchColor } from '@/app/shared/utils/colorSwatch';
 import { cartService } from '@/app/services/cart/cartService';
 import { useToast } from '@/app/components/ui/Toast';
 import LoadingButton from '@/app/components/ui/LoadingButton';
-import { eventApi, adApi } from '@/app/redux/services/apiService';
+import Stars from '@/app/components/ui/Stars';
+import { eventApi } from '@/app/redux/services/apiService';
+import { useAdClick } from '@/app/hooks/useAdClick';
 import { getAnonymousId } from '@/app/services/browsingHistory/anonymousId';
+
+const SWATCHES = 5;
+const LOW_STOCK = 5;
+const compact = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 });
+const day = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
 
 /** Decimal128 ({ $numberDecimal }), number or numeric string → number, else null. */
 function toNum(val) {
@@ -44,30 +52,86 @@ export function cardPrice(product) {
   return { value: toNum(price), mrp: null, discount: 0 };
 }
 
-/**
- * One product tile, the same size everywhere (grids and rows), in the
- * classic marketplace style: no card border or shadow, the photo fills a
- * light grey square (white photo backgrounds and cut-out PNGs look the same),
- * then brand, a two-line title, price, delivery and the button, each line at
- * a fixed height so cards in a row line up.
- */
-const ProductCard = ({ product, onCardClick }) => {
-  const { _id, product_id, sku, images = [], type = 'simple', title, delivery_type } = product;
-  const showToast = useToast();
-  const { value, mrp, discount } = cardPrice(product);
-  const inStock = product.in_stock !== false;
-  const options = Number(product.variant_count) > 1 ? Number(product.variant_count) : 0;
-  const href = getProductRoute({ product_id, title, _id, sku, type });
-  const image = images[0]?.thumbnail_image || null;
+/** "Free delivery today", "₹45 delivery by Fri, 19 Dec": fee and day only when they are known. */
+function Delivery({ type, quote }) {
+  if (!type) return null;
+  const sameDay = type === 'same_day';
+  const fee = toNum(quote?.fee);
+  const what = fee == null ? (sameDay ? 'Delivery' : 'Standard delivery') : fee > 0 ? `${formatRupees(fee)} delivery` : 'Free delivery';
+  const when = sameDay ? 'today' : quote?.by ? `by ${day.format(new Date(quote.by))}` : '';
+  const Icon = sameDay ? Zap : Truck;
+  return (
+    <p className={`mt-1 flex items-center gap-1 text-[12.5px] leading-5 ${sameDay ? 'text-brand' : 'text-gray-600'}`}>
+      <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      <span className="truncate">{what}{when && <> <span className="font-semibold">{when}</span></>}</span>
+    </p>
+  );
+}
 
-  // Sponsored listing (paid placement): labelled, and an open is reported once per card.
-  const ad = product.sponsored ? product.ad : null;
-  const adClickSent = useRef(false);
-  const reportAdClick = () => {
-    if (!ad?.token || adClickSent.current) return;
-    adClickSent.current = true;
-    adApi.click(ad.token, getAnonymousId());
-  };
+/** Colour dots; picking one shows that colour's photo, price and page. */
+function Colors({ colors, total, current, onPick, onPreview }) {
+  return (
+    <div className="relative z-10 mb-1.5 flex w-fit items-center gap-1" onMouseLeave={() => onPreview(null)}>
+      {colors.slice(0, SWATCHES).map((c) => {
+        const fill = swatchColor(c.value);
+        const on = c === current;
+        return (
+          <button
+            key={c.value}
+            type="button"
+            title={c.value}
+            aria-label={`Show in ${c.value}`}
+            aria-pressed={on}
+            onClick={() => onPick(c)}
+            onMouseEnter={() => onPreview(c)}
+            className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border ${on ? 'border-brand' : 'border-transparent hover:border-gray-400'}`}
+          >
+            <span className="h-4 w-4 overflow-hidden rounded-full border border-black/15 bg-white" style={fill ? { background: fill } : undefined}>
+              {!fill && c.image && <S3Image src={c.image} alt="" className="h-full w-full" objectFit="cover" />}
+            </span>
+          </button>
+        );
+      })}
+      {total > SWATCHES && <span className="pl-0.5 text-[12px] text-gray-600">+{total - SWATCHES}</span>}
+    </div>
+  );
+}
+
+/**
+ * One product tile, the same everywhere. The photo is always shown whole on
+ * a light tile (white photo backgrounds melt into it), then what the shop
+ * really knows about the product, each line only when there is something to
+ * say: colours, brand, title, rating, sold last month, price with M.R.P.,
+ * delivery with its fee, shops nearby, low stock.
+ *   framed  bordered card (grids); without it, for rows inside a section
+ */
+const ProductCard = ({ product, onCardClick, framed = true }) => {
+  const { _id, product_id, images = [], type = 'simple', title, delivery_type } = product;
+  const showToast = useToast();
+  const [picked, setPicked] = useState(null);
+  const [preview, setPreview] = useState(null);
+
+  const colors = product.colors || [];
+  const own = colors.find((c) => c.sku === product.sku) || null;
+  const color = picked || own;
+  const shown = preview || color;
+  const other = picked && picked !== own; // another colour than the one the card came with
+  const sku = other ? picked.sku : product.sku;
+
+  const base = cardPrice(product);
+  const value = other && toNum(picked.price) != null ? toNum(picked.price) : base.value;
+  const sameDeal = value === base.value;
+  const mrp = sameDeal ? base.mrp : null;
+  const discount = sameDeal ? base.discount : 0;
+  const ranges = !other && toNum(product.price_max) != null ? toNum(product.price_max) > value : false;
+  const inStock = other ? picked.in_stock !== false : product.in_stock !== false;
+  const options = Number(product.variant_count) > 1 ? Number(product.variant_count) : 0;
+  const left = !options && inStock && product.stock > 0 && product.stock <= LOW_STOCK ? product.stock : 0;
+  const href = getProductRoute({ product_id, title, _id, sku, type });
+  const image = shown?.image || images[0]?.thumbnail_image || null;
+
+  // Sponsored listing (paid placement): labelled, and an open is reported once.
+  const reportAdClick = useAdClick(product);
   const opened = () => { reportAdClick(); onCardClick?.(product); };
 
   const handleAddToCart = async () => {
@@ -99,78 +163,80 @@ const ProductCard = ({ product, onCardClick }) => {
     }
   };
 
-  const buttonBase = 'relative z-10 mt-2 h-9 w-full rounded-md text-[13px] font-semibold transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
+  const button = 'relative z-10 h-9 w-full text-[13px]';
 
   return (
-    <article className="relative flex h-full flex-col bg-white">
-      {/* Photo: fills the square on light grey */}
-      <div className="relative aspect-square w-full overflow-hidden bg-gray-100">
-        <S3Image src={image} alt="" className="h-full w-full" objectFit="cover" imgClassName="mix-blend-multiply" />
+    <article className={`group/card relative flex h-full flex-col bg-white ${framed ? 'overflow-hidden rounded-xl border border-gray-200 transition-shadow duration-200 hover:border-gray-300 hover:shadow-md' : ''}`}>
+      <div className={`relative aspect-square w-full overflow-hidden bg-tile ${framed ? '' : 'rounded-xl'}`}>
+        <S3Image src={image} alt="" className="h-full w-full p-2.5" objectFit="contain" imgClassName="mix-blend-multiply" />
         {product.bestseller && (
-          <span className="absolute left-0 top-2 bg-orange-700 px-1.5 py-0.5 text-[11px] font-semibold text-white">Bestseller</span>
+          <span className="absolute left-2 top-2 rounded-md bg-lime px-1.5 py-0.5 text-[11px] font-semibold text-gray-900">Bestseller</span>
         )}
         {!inStock && (
           <span className="absolute inset-x-0 bottom-0 bg-white/90 py-1 text-center text-[12px] font-medium text-gray-700">Out of stock</span>
         )}
       </div>
 
-      <div className="flex flex-1 flex-col pt-2">
-        <p className="h-4 truncate text-[12px] leading-4 text-gray-500">
-          {ad ? <span className="font-medium text-gray-600">Sponsored</span> : null}
-          {ad && product.brand ? ' · ' : null}
-          {product.brand || (ad ? null : ' ')}
-        </p>
+      <div className={`flex flex-1 flex-col pt-2.5 ${framed ? 'px-2.5 pb-2.5 sm:px-3 sm:pb-3' : ''}`}>
+        {colors.length > 1 && (
+          <Colors colors={colors} total={Math.max(product.color_count || 0, colors.length)} current={color} onPick={setPicked} onPreview={setPreview} />
+        )}
 
-        {/* Stretched link: the whole card opens the product, the button stays its own control */}
-        <h3 className="mt-0.5 line-clamp-2 min-h-[2.5rem] text-[14px] leading-5 text-gray-900">
+        {product.sponsored && <p className="text-[11px] leading-4 text-gray-500">Sponsored</p>}
+        {product.brand && <p className="truncate text-[13px] font-semibold leading-5 text-gray-900">{product.brand}</p>}
+
+        {/* Stretched link: the whole card opens the product; dots and button stay their own controls */}
+        <h3 className="line-clamp-2 text-[13.5px] leading-5 text-gray-800">
           <Link
             href={href}
             onClick={opened}
-            className="after:absolute after:inset-0 after:content-[''] hover:text-brand hover:underline focus-visible:outline-none focus-visible:after:outline-2 focus-visible:after:outline-offset-2 focus-visible:after:outline-brand"
+            className="after:absolute after:inset-0 after:content-[''] group-hover/card:text-brand focus-visible:outline-none focus-visible:after:rounded-xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand"
           >
             {title}
           </Link>
         </h3>
 
-        <div className="mt-1 flex h-7 items-baseline gap-1.5 overflow-hidden whitespace-nowrap">
-          {value != null ? (
-            <>
-              {options > 0 && <span className="text-[12px] text-gray-500">From</span>}
-              <span className="text-[18px] font-semibold leading-7 text-gray-900">{formatRupees(value)}</span>
-              {mrp && <span className="text-[12px] text-gray-500 line-through">{formatRupees(mrp)}</span>}
-              {discount > 0 && <span className="text-[12px] font-semibold text-green-700">{discount}% off</span>}
-            </>
-          ) : (
-            <span className="text-xs text-gray-500">Price not available</span>
-          )}
-        </div>
+        {product.rating && (
+          <p className="mt-1 flex items-center gap-1 text-[12.5px] leading-5 text-gray-600" aria-label={`Rated ${product.rating.average} out of 5 by ${product.rating.count} buyers`}>
+            <span className="font-semibold text-gray-900" aria-hidden="true">{Number(product.rating.average).toFixed(1)}</span>
+            <Stars value={product.rating.average} className="text-[13px]" />
+            <span aria-hidden="true">({compact.format(product.rating.count)})</span>
+          </p>
+        )}
+        {product.bought_month > 0 && (
+          <p className="text-[12px] leading-5 text-gray-600">{compact.format(product.bought_month)}+ bought in past month</p>
+        )}
 
-        <p className="flex h-5 items-center gap-1 truncate text-[12px]">
-          {delivery_type === 'same_day' && (
-            <><Zap className="h-3.5 w-3.5 shrink-0 text-green-700" aria-hidden="true" /><span className="font-medium text-green-700">Delivery today</span></>
-          )}
-          {delivery_type === 'standard' && (
-            <><Truck className="h-3.5 w-3.5 shrink-0 text-gray-500" aria-hidden="true" /><span className="text-gray-600">Standard delivery</span></>
-          )}
-          {!delivery_type && options > 0 && <span className="text-gray-500">{options} options</span>}
-        </p>
+        {value != null ? (
+          <div className="mt-1">
+            <p className="flex items-baseline gap-1.5 whitespace-nowrap">
+              <span className="text-[18px] font-semibold leading-7 tracking-tight text-gray-900">
+                {ranges && <span className="mr-1 text-[12px] font-normal tracking-normal text-gray-600">From</span>}
+                {formatRupees(value)}
+              </span>
+              {discount > 0 && <span className="text-[12px] font-semibold text-brand">{discount}% off</span>}
+            </p>
+            {mrp && <p className="text-[12px] leading-4 text-gray-600">M.R.P. <s>{formatRupees(mrp)}</s></p>}
+          </div>
+        ) : (
+          <p className="mt-1 text-[12px] leading-7 text-gray-600">Price not available</p>
+        )}
 
-        <div className="mt-auto">
+        <Delivery type={delivery_type} quote={product.delivery} />
+        {product.shops_near > 1 && (
+          <p className="flex items-center gap-1 text-[12.5px] leading-5 text-gray-600">
+            <Store className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />{product.shops_near} shops near you
+          </p>
+        )}
+        {left > 0 && <p className="text-[12px] font-medium leading-5 text-amber-700">Only {left} left</p>}
+
+        <div className="mt-auto pt-2.5">
           {!inStock || value == null ? (
-            <button type="button" disabled className={`${buttonBase} cursor-not-allowed bg-gray-100 text-gray-500`}>
-              {inStock ? 'Unavailable' : 'Out of stock'}
-            </button>
+            <button type="button" disabled className={`btn ${button}`}>{inStock ? 'Unavailable' : 'Out of stock'}</button>
           ) : options > 0 ? (
-            <Link href={href} onClick={opened} className={`${buttonBase} flex items-center justify-center border border-gray-300 bg-white text-gray-900 hover:bg-gray-50`}>
-              See {options} options
-            </Link>
+            <Link href={href} onClick={opened} className={`btn-plain ${button}`}>See {options} options</Link>
           ) : (
-            <LoadingButton
-              className={`${buttonBase} bg-brand text-white hover:bg-brand-dark`}
-              loadingText="Adding…"
-              onClick={handleAddToCart}
-              aria-label={`Add ${title} to cart`}
-            >
+            <LoadingButton className={`btn ${button}`} loadingText="Adding…" onClick={handleAddToCart} aria-label={`Add ${title} to cart`}>
               Add to cart
             </LoadingButton>
           )}

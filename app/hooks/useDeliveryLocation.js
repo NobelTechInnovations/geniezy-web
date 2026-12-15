@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getLocationFromLocalStorage, LOCATION_EVENT } from '../components/common/LocationDropdown';
+import { getLocationFromLocalStorage, LOCATION_EVENT } from '../services/deliveryLocation';
 
 /**
  * The buyer's saved delivery location, kept current when it changes

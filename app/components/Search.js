@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { FiSearch } from 'react-icons/fi';
 import { searchApi } from '../redux/services/apiService';
 import { getProductRoute } from '../shared/utils/getProductRoute';
-import { getLocationFromLocalStorage } from './common/LocationDropdown';
+import { getLocationFromLocalStorage } from '../services/deliveryLocation';
 
 const MIN_CHARS = 2;
 
@@ -86,7 +86,7 @@ export default function Search() {
   };
 
   return (
-    <div ref={containerRef} className="relative w-full max-w-3xl mx-auto">
+    <div ref={containerRef} className="relative w-full ">
       <form
         role="search"
         className="relative"
@@ -97,7 +97,7 @@ export default function Search() {
       >
         <input
           type="text"
-          placeholder="I'm shopping for... Tshirts, Washing Machines, or Daily Essentials"
+          placeholder="Search for kurtas, storage jars, groceries…"
           aria-label="Search products"
           role="combobox"
           aria-autocomplete="list"
@@ -112,10 +112,10 @@ export default function Search() {
             setOpen(true);
           }}
           onKeyDown={onKeyDown}
-          className="w-full h-10 px-2 pr-10 border rounded-md border-gray-300 text-sm text-black focus:outline-none"
+          className="field h-10 pl-3 pr-12 text-base md:h-11 md:pl-4 md:text-sm"
         />
-        <button type="submit" aria-label="Search" className="absolute right-3 top-1/2 transform -translate-y-1/2">
-          <FiSearch className="text-gray-500 w-5 h-5" />
+        <button type="submit" aria-label="Search" className="absolute bottom-1 right-1 top-1 flex w-10 items-center justify-center rounded-[7px] bg-brand text-white hover:bg-brand-dark">
+          <FiSearch className="h-[18px] w-[18px]" />
         </button>
       </form>
 
@@ -123,7 +123,7 @@ export default function Search() {
         <ul
           id="search-suggestions"
           role="listbox"
-          className="absolute top-11 left-0 w-full bg-white shadow-lg border rounded-md z-50 max-h-72 scroll-premium"
+          className="card absolute left-0 top-full z-50 mt-1.5 max-h-80 w-full py-1.5 shadow-lg scroll-premium"
         >
           {suggestions.map((s, i) => (
             <li key={`${s.product_id}-${s.sku || ''}`} id={`search-suggestion-${i}`} role="option" aria-selected={i === active}>
@@ -131,11 +131,11 @@ export default function Search() {
                 href={getProductRoute(s)}
                 onClick={() => setOpen(false)}
                 onMouseEnter={() => setActive(i)}
-                className={`flex items-center justify-between gap-3 px-4 py-2 text-sm text-gray-800 ${i === active ? 'bg-gray-100' : ''}`}
+                className={`flex items-center justify-between gap-3 px-4 py-2.5 text-sm text-gray-800 ${i === active ? 'bg-gray-100' : ''}`}
               >
                 <span className="truncate">{s.title}</span>
                 {s.delivery_type === 'same_day' && (
-                  <span className="shrink-0 text-[10px] font-semibold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">Same-day</span>
+                  <span className="shrink-0 rounded-md bg-brand-soft px-1.5 py-0.5 text-[11px] font-medium text-brand">Same-day</span>
                 )}
               </Link>
             </li>

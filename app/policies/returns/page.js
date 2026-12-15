@@ -1,5 +1,4 @@
-import Link from 'next/link';
-import { FiChevronLeft } from 'react-icons/fi';
+import { PolicyPage } from '../_components/Policy';
 import ReturnsPolicy from './ReturnsPolicy';
 
 export const metadata = {
@@ -9,15 +8,8 @@ export const metadata = {
 
 export default function ReturnsPolicyPage() {
   return (
-    <main className="bg-white">
-      <div className="container mx-auto max-w-3xl px-4 py-8">
-        <Link href="/help" className="inline-flex min-h-11 items-center gap-1 text-sm text-brand hover:underline">
-          <FiChevronLeft aria-hidden="true" /> Help &amp; FAQs
-        </Link>
-        <h1 className="mt-1 text-2xl font-bold text-gray-900">Cancellation, return &amp; refund policy</h1>
-        <p className="mt-2 text-gray-600">How cancelling, returning and getting your money back works on Oykloom.</p>
-        <ReturnsPolicy />
-      </div>
-    </main>
+    <PolicyPage title="Cancellation, return & refund policy" intro="How cancelling, returning and getting your money back works on Oykloom." updated={null}>
+      <ReturnsPolicy />
+    </PolicyPage>
   );
 }

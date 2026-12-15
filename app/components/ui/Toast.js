@@ -25,8 +25,9 @@ export function ToastProvider({ children }) {
         {toasts.map((t) => (
           <div
             key={t.id}
-            className={`pointer-events-auto px-4 py-2 rounded-lg shadow-lg text-sm font-medium text-white max-w-sm text-center transition-opacity ${
-              t.type === 'error' ? 'bg-red-600' : 'bg-gray-900'
+            role={t.type === 'error' ? 'alert' : 'status'}
+            className={`pointer-events-auto max-w-sm rounded-[10px] px-4 py-2.5 text-center text-sm font-medium text-white shadow-lg ${
+              t.type === 'error' ? 'bg-red-700' : 'bg-gray-900'
             }`}
           >
             {t.message}

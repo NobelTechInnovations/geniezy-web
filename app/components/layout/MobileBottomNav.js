@@ -41,7 +41,7 @@ const MobileBottomNav = () => {
     { href: '/', label: 'Home', icon: FiHome, match: (p) => p === '/' },
     { href: '/categories', label: 'Categories', icon: FiGrid, match: (p) => p.startsWith('/categories') || p.startsWith('/gc') || p.startsWith('/delivery-now') },
     { href: '/cart', label: 'Cart', icon: FiShoppingBag, match: (p) => p.startsWith('/cart'), badge: cartCount },
-    { href: isAuthenticated ? '/account' : '/login', label: isAuthenticated ? 'Account' : 'Login', icon: FiUser, match: (p) => ['/account', '/orders', '/returns', '/login'].some((x) => p.startsWith(x)) },
+    { href: isAuthenticated ? '/account' : '/login', label: isAuthenticated ? 'Account' : 'Sign in', icon: FiUser, match: (p) => ['/account', '/orders', '/returns', '/login'].some((x) => p.startsWith(x)) },
   ];
 
   return (
@@ -57,13 +57,13 @@ const MobileBottomNav = () => {
             key={label}
             href={href}
             className={`flex-1 flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium ${
-              active ? 'text-brand' : 'text-gray-500'
+              active ? 'text-brand' : 'text-gray-600'
             }`}
           >
             <span className="relative">
               <Icon className="w-5 h-5" />
               {badge > 0 && (
-                <span className="absolute -top-1.5 -right-2 bg-brand text-white rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center text-[9px] leading-none">
+                <span className="absolute -top-1.5 -right-2 bg-brand text-white rounded-full min-w-[16px] h-4 px-1 flex items-center justify-center text-[10px] leading-none">
                   {badge}
                 </span>
               )}

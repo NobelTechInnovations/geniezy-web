@@ -4,11 +4,13 @@ import { Fragment, useEffect, useState } from 'react';
 import Link from 'next/link';
 import ProductRow from './components/common/products/ProductRow';
 import LocationPrompt from './components/common/LocationPrompt';
+import SponsoredSpace from './components/ads/SponsoredSpace';
 import HeroCarousel from './components/home/HeroCarousel';
 import { GridRow } from './components/home/HomeGrid';
 import HomeMosaic from './components/home/HomeMosaic';
 import { homeFeedApi, eventApi } from './redux/services/apiService';
 import { getAnonymousId } from './services/browsingHistory/anonymousId';
+import { noteAds } from './services/pageAds';
 import { useDeliveryLocation } from './hooks/useDeliveryLocation';
 import { getCategoryRoute } from './shared/utils/getCategoryRoute';
 import { categoryIcon } from './shared/utils/categoryIcon';
@@ -40,8 +42,8 @@ function Departments({ departments }) {
           const Icon = categoryIcon(d);
           return (
             <li key={d._id} className="shrink-0">
-              <Link href={getCategoryRoute(d)} className="group flex w-[72px] flex-col items-center gap-1 rounded-lg px-1 py-1 text-center focus-visible:outline-2 focus-visible:outline-brand">
-                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand/10 text-brand transition-colors duration-150 group-hover:bg-brand group-hover:text-white">
+              <Link href={getCategoryRoute(d)} className="group flex w-[72px] flex-col items-center gap-1 rounded-lg px-1 py-1 text-center">
+                <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-soft text-brand group-hover:bg-brand group-hover:text-white">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <span className="line-clamp-2 text-[11px] font-medium leading-tight text-gray-800">{d.name}</span>
@@ -60,7 +62,8 @@ function Departments({ departments }) {
  * per department), the offer mosaic after the first row of cards and,
  * between the card rows, product rows (recommended, trending, deals, best in
  * each department, new arrivals). Sponsored products keep their own
- * labelled row.
+ * labelled spaces: a strip after the mosaic, a row, and one wide card
+ * further down (plus the header's and the footer's).
  */
 export default function Home() {
   const { ready, location } = useDeliveryLocation();
@@ -72,7 +75,11 @@ export default function Home() {
     let alive = true;
     setError(false);
     homeFeedApi.getFeed({ lat: location?.latitude, lng: location?.longitude, anonId: getAnonymousId(), includeOutOfRange: true })
-      .then((res) => { if (alive) setFeed(res?.success ? { ...EMPTY, ...res.data } : EMPTY); })
+      .then((res) => {
+        if (!alive) return;
+        noteAds(res?.data?.sponsored);
+        setFeed(res?.success ? { ...EMPTY, ...res.data } : EMPTY);
+      })
       .catch(() => { if (alive) { setError(true); setFeed((f) => f || EMPTY); } });
     return () => { alive = false; };
   }, [ready, location]);
@@ -132,7 +139,7 @@ export default function Home() {
   const overlap = loading || gridRows.length > 0;
 
   return (
-    <div className="w-full bg-gray-50">
+    <div className="w-full bg-canvas">
       <Departments departments={feed?.departments} />
       <HeroCarousel slides={feed?.hero || []} loading={loading} />
 
@@ -149,7 +156,9 @@ export default function Home() {
             <GridRow cards={cards} onProductOpen={(card, product, position) => track(card.type, product, position, 'home_grid')} />
             {i === 0 && locationPrompt}
             {i === 0 && mosaic}
+            {i === 0 && <SponsoredSpace space="strip" />}
             {queue[i]}
+            {i === Math.min(2, gridRows.length - 1) && <SponsoredSpace space="spotlight" />}
           </Fragment>
         ))}
         {gridRows.length === 0 && locationPrompt}
@@ -157,14 +166,14 @@ export default function Home() {
         {queue.slice(gridRows.length)}
 
         {!loading && rows.length === 0 && gridRows.length === 0 && (
-          <div className="rounded-xl border border-gray-200 bg-white px-4 py-12 text-center">
+          <div className="card px-4 py-12 text-center">
             <p className="text-base font-semibold text-gray-900">
               {error ? 'We couldn’t load products right now' : 'No products are listed near you yet'}
             </p>
             <p className="mt-1 text-sm text-gray-600">
               {error ? 'Check your connection and refresh the page.' : 'Try another delivery location, or browse every department.'}
             </p>
-            <Link href="/categories" className="mt-4 inline-flex h-10 items-center rounded-md bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark">Browse all categories</Link>
+            <Link href="/categories" className="btn mt-4 h-10 px-5 text-sm">Browse all categories</Link>
           </div>
         )}
       </div>

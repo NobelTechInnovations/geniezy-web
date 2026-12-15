@@ -20,7 +20,7 @@ export const DEFAULT_RETURN_REASONS = {
 const DEFAULT_SAME_DAY_ONLY = ['damaged', 'wrong_item', 'missing_item', 'expired'];
 const UPI = /^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$/;
 
-const btn = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60';
+const btn = 'min-h-11 px-5 text-sm';
 const unitPrice = (it) => (Number(it.total) || 0) / Math.max(1, Number(it.qty) || 1);
 
 /**
@@ -86,10 +86,10 @@ export default function ReturnRequestDialog({ order, options, onClose, onDone })
       busy={busy}
       footer={(
         <>
-          <button type="button" onClick={onClose} disabled={busy} className={`${btn} border border-gray-300 text-gray-700 hover:bg-gray-50`}>
+          <button type="button" onClick={onClose} disabled={busy} className={`btn-plain ${btn}`}>
             Not now
           </button>
-          <button type="submit" form="return-form" disabled={busy} className={`${btn} bg-brand text-white hover:bg-brand-dark`}>
+          <button type="submit" form="return-form" disabled={busy} className={`btn ${btn}`}>
             {busy && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true" />}
             {busy ? 'Sending…' : refund > 0 ? `Request return · ${rupees(Math.round(refund * 100) / 100)}` : 'Request return'}
           </button>
@@ -125,14 +125,14 @@ export default function ReturnRequestDialog({ order, options, onClose, onDone })
                   </div>
                   <label htmlFor={`ret-${id}`} className="min-w-0 flex-1 cursor-pointer">
                     <span className="block truncate text-sm font-medium text-gray-900">{name}</span>
-                    <span className="block text-xs text-gray-500">{rupees(unitPrice(it))} each · {why}{it.same_day_only && max ? ' · damaged, wrong, missing or expired only' : ''}</span>
+                    <span className="block text-xs text-gray-600">{rupees(unitPrice(it))} each · {why}{it.same_day_only && max ? ' · damaged, wrong, missing or expired only' : ''}</span>
                   </label>
                   {max > 1 && n > 0 && (
                     <select
                       aria-label={`How many ${name} to return`}
                       value={n}
                       onChange={(e) => setItemQty(id, Number(e.target.value))}
-                      className="min-h-11 rounded-lg border border-gray-300 px-2 text-sm"
+                      className="field min-h-11 w-auto px-2 text-sm"
                     >
                       {Array.from({ length: max }, (_, i) => i + 1).map((v) => <option key={v} value={v}>{v}</option>)}
                     </select>
@@ -148,8 +148,8 @@ export default function ReturnRequestDialog({ order, options, onClose, onDone })
           <legend className="mb-2 text-sm font-semibold text-gray-900">2. Why are you returning it?</legend>
           <div className="grid gap-2 sm:grid-cols-2">
             {reasons.map(([key, label]) => (
-              <label key={key} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 ${reason === key ? 'border-brand bg-blue-50' : 'border-gray-200 hover:bg-gray-50'}`}>
-                <input type="radio" name="return-reason" value={key} checked={reason === key} onChange={() => { setReason(key); setErrors((x) => ({ ...x, reason: undefined })); }} className="h-4 w-4 accent-[var(--color-brand)]" />
+              <label key={key} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-[10px] border px-3 ${reason === key ? 'border-brand bg-brand-faint' : 'border-gray-200 hover:bg-gray-50'}`}>
+                <input type="radio" name="return-reason" value={key} checked={reason === key} onChange={() => { setReason(key); setErrors((x) => ({ ...x, reason: undefined })); }} className="radio-premium" />
                 <span className="text-sm text-gray-800">{label}</span>
               </label>
             ))}
@@ -163,7 +163,7 @@ export default function ReturnRequestDialog({ order, options, onClose, onDone })
             value={details}
             onChange={(e) => setDetails(e.target.value)}
             placeholder="For example: the box was crushed and the jar had cracked"
-            className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-base focus:border-brand focus:outline-none focus:ring-2 focus:ring-blue-100"
+            className="field mt-1 px-3 py-2 text-base"
           />
         </fieldset>
 
@@ -183,7 +183,7 @@ export default function ReturnRequestDialog({ order, options, onClose, onDone })
                 placeholder="name@okbank"
                 aria-invalid={!!errors.upi}
                 aria-describedby={errors.upi ? 'return-upi-error' : undefined}
-                className={`mt-1 w-full rounded-lg border px-3 py-2 text-base focus:outline-none focus:ring-2 focus:ring-blue-100 ${errors.upi ? 'border-red-500' : 'border-gray-300 focus:border-brand'}`}
+                className={`field mt-1 px-3 py-2 text-base ${errors.upi ? 'border-red-600' : ''}`}
               />
               {errors.upi && <p id="return-upi-error" role="alert" className="mt-1 text-sm text-red-600">{errors.upi}</p>}
             </>

@@ -15,7 +15,7 @@ export const DEFAULT_CANCEL_REASONS = {
   other: 'Other',
 };
 
-const btn = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60';
+const btn = 'min-h-11 px-5 text-sm';
 
 /** Asks why, then cancels the order before the seller packs it. */
 export default function CancelOrderDialog({ order, options, onClose, onDone }) {
@@ -53,10 +53,10 @@ export default function CancelOrderDialog({ order, options, onClose, onDone }) {
       busy={busy}
       footer={(
         <>
-          <button type="button" onClick={onClose} disabled={busy} className={`${btn} border border-gray-300 text-gray-700 hover:bg-gray-50`}>
+          <button type="button" onClick={onClose} disabled={busy} className={`btn-plain ${btn}`}>
             Keep order
           </button>
-          <button type="submit" form="cancel-order-form" disabled={busy} className={`${btn} bg-red-600 text-white hover:bg-red-700`}>
+          <button type="submit" form="cancel-order-form" disabled={busy} className={`btn ${btn} bg-red-600 shadow-none hover:bg-red-700`}>
             {busy && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true" />}
             {busy ? 'Cancelling…' : 'Cancel order'}
           </button>
@@ -68,8 +68,8 @@ export default function CancelOrderDialog({ order, options, onClose, onDone }) {
           <legend className="mb-2 text-sm font-medium text-gray-800">Why are you cancelling?</legend>
           <div className="space-y-1">
             {reasons.map(([key, label]) => (
-              <label key={key} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border px-3 ${reason === key ? 'border-brand bg-blue-50' : 'border-gray-200 hover:bg-gray-50'}`}>
-                <input type="radio" name="cancel-reason" value={key} checked={reason === key} onChange={() => { setReason(key); setError(''); }} className="h-4 w-4 accent-[var(--color-brand)]" />
+              <label key={key} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-[10px] border px-3 ${reason === key ? 'border-brand bg-brand-faint' : 'border-gray-200 hover:bg-gray-50'}`}>
+                <input type="radio" name="cancel-reason" value={key} checked={reason === key} onChange={() => { setReason(key); setError(''); }} className="radio-premium" />
                 <span className="text-sm text-gray-800">{label}</span>
               </label>
             ))}
@@ -85,7 +85,7 @@ export default function CancelOrderDialog({ order, options, onClose, onDone }) {
           maxLength={200}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 text-base focus:border-brand focus:outline-none focus:ring-2 focus:ring-blue-100"
+          className="field mt-1 px-3 py-2 text-base"
         />
 
         <p className="mt-4 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">

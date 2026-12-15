@@ -6,30 +6,14 @@ import { usePathname, useSearchParams } from 'next/navigation';
 import { FiStar, FiCheckCircle, FiEdit2 } from 'react-icons/fi';
 import Dialog from '@/app/components/ui/Dialog';
 import { useToast } from '@/app/components/ui/Toast';
+import Stars from '@/app/components/ui/Stars';
 import { reviewApi } from '@/app/redux/services/apiService';
 
 const SORTS = [['recent', 'Most recent'], ['highest', 'Highest rated'], ['lowest', 'Lowest rated']];
 const WORDS = ['', 'Poor', 'Fair', 'Good', 'Very good', 'Excellent'];
-const btn = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60';
+const btn = 'min-h-11 px-5 text-sm';
 const date = (d) => (d ? new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 const plural = (n, word) => `${n.toLocaleString('en-IN')} ${word}${n === 1 ? '' : 's'}`;
-
-/** Five stars filled to `value` (0–5), e.g. 4.3. */
-export function Stars({ value = 0, className = 'text-base' }) {
-  const row = (tone) => (
-    <span className={`flex ${tone}`}>
-      {[0, 1, 2, 3, 4].map((i) => <FiStar key={i} className={`shrink-0 ${className}`} fill="currentColor" aria-hidden="true" />)}
-    </span>
-  );
-  return (
-    <span role="img" aria-label={`${value} out of 5 stars`} className="relative inline-flex">
-      {row('text-gray-200')}
-      <span className="absolute inset-y-0 left-0 overflow-hidden" style={{ width: `${Math.max(0, Math.min(5, value)) * 20}%` }}>
-        {row('text-amber-500')}
-      </span>
-    </span>
-  );
-}
 
 function StarPicker({ value, onChange }) {
   return (
@@ -85,8 +69,8 @@ function ReviewDialog({ productName, initial, onClose, onSaved, productId }) {
       busy={busy}
       footer={(
         <>
-          <button type="button" onClick={onClose} disabled={busy} className={`${btn} border border-gray-300 text-gray-700 hover:bg-gray-50`}>Cancel</button>
-          <button type="submit" form="review-form" disabled={busy} className={`${btn} bg-brand text-white hover:bg-brand-dark`}>
+          <button type="button" onClick={onClose} disabled={busy} className={`btn-plain ${btn}`}>Cancel</button>
+          <button type="submit" form="review-form" disabled={busy} className={`btn ${btn}`}>
             {busy && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true" />}
             {busy ? 'Saving…' : initial ? 'Update review' : 'Post review'}
           </button>
@@ -106,7 +90,7 @@ function ReviewDialog({ productName, initial, onClose, onSaved, productId }) {
             onChange={set('title')}
             maxLength={120}
             placeholder="What matters most?"
-            className="min-h-11 w-full rounded-lg border border-gray-300 px-3 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+            className="field min-h-11 px-3 text-sm"
           />
         </div>
         <div>
@@ -118,9 +102,9 @@ function ReviewDialog({ productName, initial, onClose, onSaved, productId }) {
             maxLength={3000}
             rows={5}
             placeholder="How was the quality, size and finish? Would you buy it again?"
-            className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
+            className="field px-3 py-2 text-sm"
           />
-          <p className="mt-1 text-right text-xs text-gray-400">{form.body.length}/3000</p>
+          <p className="mt-1 text-right text-xs text-gray-500">{form.body.length}/3000</p>
         </div>
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       </form>
@@ -132,15 +116,16 @@ function ReviewItem({ review }) {
   return (
     <li className="py-4 first:pt-0">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="sr-only">{review.rating} out of 5 stars</span>
         <Stars value={review.rating} className="text-sm" />
         {review.title && <h3 className="text-sm font-semibold text-gray-900">{review.title}</h3>}
       </div>
-      <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-gray-500">
+      <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-gray-600">
         <span>{review.name}</span>
         <span aria-hidden="true">·</span>
         <span>{date(review.created_at)}</span>
         {review.verified_purchase && (
-          <span className="inline-flex items-center gap-1 font-medium text-green-700">
+          <span className="inline-flex items-center gap-1 font-medium text-brand">
             <FiCheckCircle aria-hidden="true" /> Verified purchase
           </span>
         )}
@@ -187,11 +172,11 @@ export default function ProductReviews({ productId, productName }) {
   const here = `${pathname}${searchParams?.toString() ? `?${searchParams.toString()}` : ''}`;
 
   const action = viewer.can_review ? (
-    <button type="button" onClick={() => setWriting(true)} className={`${btn} w-full border border-gray-300 text-gray-800 hover:bg-gray-50`}>
+    <button type="button" onClick={() => setWriting(true)} className={`btn-plain ${btn} w-full`}>
       {viewer.my_review ? <><FiEdit2 aria-hidden="true" /> Edit your review</> : 'Write a review'}
     </button>
   ) : viewer.reason === 'sign_in' ? (
-    <Link href={`/login?redirect=${encodeURIComponent(here)}`} className={`${btn} w-full border border-gray-300 text-gray-800 hover:bg-gray-50`}>
+    <Link href={`/login?redirect=${encodeURIComponent(here)}`} className={`btn-plain ${btn} w-full`}>
       Sign in to write a review
     </Link>
   ) : viewer.reason === 'not_received' ? (
@@ -199,16 +184,16 @@ export default function ProductReviews({ productId, productName }) {
   ) : null;
 
   return (
-    <section aria-labelledby="pdp-reviews" className="bg-white">
-      <div className="flex items-center justify-between gap-3 border-b border-gray-100 px-5 py-4">
-        <h2 id="pdp-reviews" className="scroll-mt-32 text-base font-bold text-gray-900 sm:text-lg">Ratings &amp; reviews</h2>
+    <section aria-labelledby="pdp-reviews" className="card">
+      <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-5 py-4">
+        <h2 id="pdp-reviews" className="scroll-mt-32 text-base font-semibold text-gray-900 sm:text-lg">Ratings &amp; reviews</h2>
         {summary.count > 0 && (
           <label className="flex items-center gap-2 text-sm text-gray-600">
             <span className="hidden sm:inline">Sort by</span>
             <select
               value={sort}
               onChange={(e) => setSort(e.target.value)}
-              className="min-h-10 rounded-lg border border-gray-300 bg-white px-2 text-sm text-gray-800"
+              className="field min-h-10 w-auto px-2 text-sm"
             >
               {SORTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
@@ -235,7 +220,7 @@ export default function ProductReviews({ productId, productName }) {
             {summary.count > 0 ? (
               <>
                 <div className="flex items-center gap-3">
-                  <span className="text-4xl font-bold text-gray-900">{summary.average.toFixed(1)}</span>
+                  <span className="text-4xl font-semibold tracking-tight text-gray-900">{summary.average.toFixed(1)}</span>
                   <div>
                     <Stars value={summary.average} className="text-lg" />
                     <p className="text-sm text-gray-500">{plural(summary.count, 'rating')}</p>
@@ -273,7 +258,7 @@ export default function ProductReviews({ productId, productName }) {
                   {data.reviews.map((r) => <ReviewItem key={r._id} review={r} />)}
                 </ul>
                 {data.page < data.pages && (
-                  <button type="button" onClick={() => load(data.page + 1)} disabled={more} className={`${btn} mt-2 border border-gray-300 text-gray-800 hover:bg-gray-50`}>
+                  <button type="button" onClick={() => load(data.page + 1)} disabled={more} className={`btn-plain ${btn} mt-2`}>
                     {more ? 'Loading…' : 'Show more reviews'}
                   </button>
                 )}

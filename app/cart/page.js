@@ -10,14 +10,13 @@ import { formatIndianPrice } from '../shared/utils/priceFormat';
 import RecommendationRail from '../components/common/RecommendationRail';
 import ProductRow from '../components/common/products/ProductRow';
 import { adApi, eventApi } from '../redux/services/apiService';
-import { getLocationFromLocalStorage } from '../components/common/LocationDropdown';
+import { getLocationFromLocalStorage } from '../services/deliveryLocation';
 import { getAnonymousId } from '../services/browsingHistory/anonymousId';
 import Skeleton from '../components/ui/Skeleton';
 import { useToast } from '../components/ui/Toast';
 import { currentToken, loginUrl } from '../services/session';
 
 const MAX_QTY = 10;
-const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand';
 
 /** Sponsored products from the categories in the cart: real seller campaigns, nothing when none run. */
 function CartSponsored({ productIds }) {
@@ -58,6 +57,7 @@ function fromApi(raw) {
     options: optionPairs(raw.additional),
     seller: raw.seller_name || '',
     saved: Boolean(raw.saveForLater),
+    gone: raw.on_sale === false, // taken down since it was added
   };
 }
 
@@ -82,14 +82,20 @@ function fromDevice(raw) {
   };
 }
 
+/** The name without the "(Pink, M)" at its end: the options have their own line here. */
+const plainName = (line) => {
+  const tail = ` (${line.options.map(([, v]) => v).join(', ')})`;
+  return line.options.length && line.name.endsWith(tail) ? line.name.slice(0, -tail.length) : line.name;
+};
+
 const itemsWord = (n) => `${n} item${n === 1 ? '' : 's'}`;
 const lineHref = (l) => (l.productId ? getProductRoute({ product_id: l.productId, title: l.name, _id: l.pid, sku: l.sku, type: l.type }) : null);
 
 /** The square photo used in the cart: fills a light grey box. */
 function Photo({ line, size }) {
   return (
-    <div className={`${size} shrink-0 overflow-hidden bg-gray-100`}>
-      <S3Image src={line.image} alt="" className="h-full w-full" objectFit="cover" imgClassName="mix-blend-multiply" />
+    <div className={`${size} shrink-0 overflow-hidden rounded-xl bg-tile`}>
+      <S3Image src={line.image} alt="" className="h-full w-full p-1.5" objectFit="contain" imgClassName="mix-blend-multiply" />
     </div>
   );
 }
@@ -169,12 +175,14 @@ export default function CartPage() {
     : null;
   const total = subtotal + (fees ? fees.reduce((n, [, v]) => n + v, 0) : 0);
   const buyHref = signedIn ? '/checkout' : loginUrl('/checkout');
+  const goneCount = active.filter((l) => l.gone).length;
+  const blocked = goneCount ? `${itemsWord(goneCount)} in your cart ${goneCount === 1 ? 'is' : 'are'} not on sale any more. Delete ${goneCount === 1 ? 'it' : 'them'} to go on.` : '';
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-gray-100 px-3 py-4 sm:px-4">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 lg:flex-row">
-          <div className="flex-1 bg-white p-5">
+      <main className="min-h-screen bg-canvas px-3 py-4 sm:px-4">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 lg:flex-row">
+          <div className="card flex-1 p-5">
             <Skeleton className="h-7 w-48" />
             {[1, 2, 3].map((i) => (
               <div key={i} className="mt-5 flex gap-4 border-t border-gray-200 pt-5">
@@ -188,7 +196,7 @@ export default function CartPage() {
             ))}
           </div>
           <aside className="w-full shrink-0 lg:w-80">
-            <div className="flex flex-col gap-3 bg-white p-5">
+            <div className="card flex flex-col gap-3 p-5">
               <Skeleton className="h-6 w-3/4" />
               <Skeleton className="h-10 w-full" />
             </div>
@@ -199,22 +207,22 @@ export default function CartPage() {
   }
 
   return (
-    <main className="min-h-screen bg-gray-100 px-3 pb-28 pt-4 sm:px-4 md:pb-10">
-      <div className="mx-auto flex max-w-6xl flex-col items-start gap-4 lg:flex-row">
+    <main className="min-h-screen bg-canvas px-3 pb-28 pt-4 sm:px-4 md:pb-10 md:pt-6">
+      <div className="mx-auto flex max-w-7xl flex-col items-start gap-4 lg:flex-row lg:gap-5">
         <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
           {/* ── Shopping cart ─────────────────────────────────────────── */}
-          <section aria-labelledby="cart-title" className="bg-white px-4 pb-4 pt-5 sm:px-6">
+          <section aria-labelledby="cart-title" className="card px-4 pb-4 pt-5 sm:px-6">
             <div className="flex items-end justify-between border-b border-gray-200 pb-2">
-              <h1 id="cart-title" className="text-[26px] font-normal leading-tight text-gray-900">
+              <h1 id="cart-title" className="text-xl font-semibold leading-tight text-gray-900 sm:text-2xl">
                 {active.length ? 'Shopping cart' : 'Your cart is empty'}
               </h1>
               {active.length > 0 && <span className="hidden text-[13px] text-gray-600 sm:block">Price</span>}
             </div>
 
             {error && (
-              <p role="alert" className="mt-3 border-l-4 border-red-600 bg-red-50 px-3 py-2 text-sm text-red-800">
+              <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
                 {error}{' '}
-                <button type="button" onClick={load} className={`font-semibold underline ${FOCUS}`}>Try again</button>
+                <button type="button" onClick={load} className="font-semibold underline">Try again</button>
               </p>
             )}
 
@@ -222,9 +230,9 @@ export default function CartPage() {
               <div className="py-6 text-sm text-gray-700">
                 {saved.length > 0 ? <p>Your saved items are below. Move one to your cart when you’re ready.</p> : <p>Find something you like and add it here.</p>}
                 <div className="mt-4 flex flex-wrap gap-3">
-                  <Link href="/" className={`inline-flex h-10 items-center rounded-md bg-brand px-5 text-sm font-semibold text-white hover:bg-brand-dark ${FOCUS}`}>Continue shopping</Link>
+                  <Link href="/" className="btn h-10 px-5 text-sm">Continue shopping</Link>
                   {!signedIn && (
-                    <Link href={loginUrl('/cart')} className={`inline-flex h-10 items-center rounded-md border border-gray-300 px-5 text-sm font-semibold text-gray-900 hover:bg-gray-50 ${FOCUS}`}>Sign in to see your cart</Link>
+                    <Link href={loginUrl('/cart')} className="btn-plain h-10 px-5 text-sm">Sign in to see your cart</Link>
                   )}
                 </div>
               </div>
@@ -239,11 +247,12 @@ export default function CartPage() {
                       <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:gap-4">
                         <div className="min-w-0 flex-1">
                           {href ? (
-                            <Link href={href} className={`line-clamp-2 text-[16px] leading-snug text-gray-900 hover:text-brand hover:underline ${FOCUS}`}>{line.name}</Link>
+                            <Link href={href} className="line-clamp-2 text-[16px] leading-snug text-gray-900 hover:text-brand hover:underline">{plainName(line)}</Link>
                           ) : (
-                            <p className="line-clamp-2 text-[16px] leading-snug text-gray-900">{line.name}</p>
+                            <p className="line-clamp-2 text-[16px] leading-snug text-gray-900">{plainName(line)}</p>
                           )}
                           {line.seller && <p className="mt-0.5 text-[12px] text-gray-600">Sold by {line.seller}</p>}
+                          {line.gone && <p className="mt-1 text-[13px] font-medium text-red-700">Not on sale any more. Delete it to buy the rest.</p>}
                           {line.options.length > 0 && (
                             <p className="mt-1 text-[13px] text-gray-800">
                               {line.options.map(([k, v], i) => (
@@ -252,33 +261,31 @@ export default function CartPage() {
                             </p>
                           )}
 
-                          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px]">
+                          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
                             {/* Quantity: at 1 the minus becomes delete */}
-                            <div className="inline-flex h-9 items-center rounded-full border border-gray-300 bg-white" role="group" aria-label={`Quantity of ${line.name}`}>
+                            <div className="inline-flex h-9 items-center rounded-[10px] border border-gray-300 bg-white" role="group" aria-label={`Quantity of ${line.name}`}>
                               {line.quantity <= 1 ? (
-                                <button type="button" onClick={() => remove(line)} disabled={Boolean(doing)} aria-label={`Delete ${line.name}`} className={`flex h-full w-9 items-center justify-center rounded-l-full text-gray-800 hover:bg-gray-100 disabled:opacity-50 ${FOCUS}`}>
+                                <button type="button" onClick={() => remove(line)} disabled={Boolean(doing)} aria-label={`Delete ${line.name}`} className="flex h-full w-9 items-center justify-center rounded-l-[9px] text-gray-800 hover:bg-gray-100 disabled:opacity-50">
                                   <FiTrash2 className="h-4 w-4" aria-hidden="true" />
                                 </button>
                               ) : (
-                                <button type="button" onClick={() => setQty(line, line.quantity - 1)} disabled={Boolean(doing)} aria-label={`One less ${line.name}`} className={`flex h-full w-9 items-center justify-center rounded-l-full text-gray-800 hover:bg-gray-100 disabled:opacity-50 ${FOCUS}`}>
+                                <button type="button" onClick={() => setQty(line, line.quantity - 1)} disabled={Boolean(doing)} aria-label={`One less ${line.name}`} className="flex h-full w-9 items-center justify-center rounded-l-[9px] text-gray-800 hover:bg-gray-100 disabled:opacity-50">
                                   <FiMinus className="h-4 w-4" aria-hidden="true" />
                                 </button>
                               )}
                               <span className="min-w-[28px] text-center text-sm font-semibold tabular-nums" aria-live="polite">{line.quantity}</span>
-                              <button type="button" onClick={() => setQty(line, line.quantity + 1)} disabled={Boolean(doing) || line.quantity >= MAX_QTY} aria-label={`One more ${line.name}`} className={`flex h-full w-9 items-center justify-center rounded-r-full text-gray-800 hover:bg-gray-100 disabled:opacity-40 ${FOCUS}`}>
+                              <button type="button" onClick={() => setQty(line, line.quantity + 1)} disabled={Boolean(doing) || line.quantity >= MAX_QTY} aria-label={`One more ${line.name}`} className="flex h-full w-9 items-center justify-center rounded-r-[9px] text-gray-800 hover:bg-gray-100 disabled:opacity-40">
                                 <FiPlus className="h-4 w-4" aria-hidden="true" />
                               </button>
                             </div>
-                            <span className="h-4 w-px bg-gray-300" aria-hidden="true" />
-                            <button type="button" onClick={() => remove(line)} disabled={Boolean(doing)} className={`min-h-9 text-brand hover:underline disabled:opacity-50 ${FOCUS}`}>Delete</button>
-                            <span className="h-4 w-px bg-gray-300" aria-hidden="true" />
-                            <button type="button" onClick={() => saveForLater(line, true)} disabled={Boolean(doing)} className={`min-h-9 text-brand hover:underline disabled:opacity-50 ${FOCUS}`}>
+                            <button type="button" onClick={() => remove(line)} disabled={Boolean(doing)} className="min-h-9 text-brand hover:underline disabled:opacity-50">Delete</button>
+                            <button type="button" onClick={() => saveForLater(line, true)} disabled={Boolean(doing)} className="min-h-9 text-brand hover:underline disabled:opacity-50">
                               {doing === 'save' ? 'Saving…' : 'Save for later'}
                             </button>
                           </div>
                         </div>
                         <div className="shrink-0 sm:text-right">
-                          <p className="text-[18px] font-bold text-gray-900">{formatIndianPrice(line.price * line.quantity)}</p>
+                          <p className="text-[17px] font-semibold text-gray-900">{formatIndianPrice(line.price * line.quantity)}</p>
                           {line.quantity > 1 && <p className="text-[12px] text-gray-600">{formatIndianPrice(line.price)} each</p>}
                         </div>
                       </div>
@@ -290,15 +297,15 @@ export default function CartPage() {
 
             {active.length > 0 && (
               <p className="border-t border-gray-200 pt-3 text-right text-[18px] text-gray-900">
-                Subtotal ({itemsWord(count)}): <span className="font-bold">{formatIndianPrice(subtotal)}</span>
+                Subtotal ({itemsWord(count)}): <span className="font-semibold">{formatIndianPrice(subtotal)}</span>
               </p>
             )}
           </section>
 
           {/* ── Saved for later ───────────────────────────────────────── */}
           {saved.length > 0 && (
-            <section aria-labelledby="saved-title" className="bg-white px-4 pb-5 pt-5 sm:px-6">
-              <h2 id="saved-title" className="border-b border-gray-200 pb-2 text-[22px] font-normal text-gray-900">
+            <section aria-labelledby="saved-title" className="card px-4 pb-5 pt-5 sm:px-6">
+              <h2 id="saved-title" className="border-b border-gray-200 pb-2 text-lg font-semibold text-gray-900 sm:text-xl">
                 Saved for later ({itemsWord(saved.length)})
               </h2>
               <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
@@ -309,15 +316,17 @@ export default function CartPage() {
                     <li key={line.id} className="flex flex-col">
                       <Photo line={line} size="aspect-square w-full" />
                       {href ? (
-                        <Link href={href} className={`mt-2 line-clamp-2 min-h-[2.5rem] text-[14px] leading-5 text-gray-900 hover:text-brand hover:underline ${FOCUS}`}>{line.name}</Link>
+                        <Link href={href} className="mt-2 line-clamp-2 min-h-[2.5rem] text-[14px] leading-5 text-gray-900 hover:text-brand hover:underline">{line.name}</Link>
                       ) : (
                         <p className="mt-2 line-clamp-2 min-h-[2.5rem] text-[14px] leading-5 text-gray-900">{line.name}</p>
                       )}
-                      <p className="mt-1 text-[16px] font-bold text-gray-900">{formatIndianPrice(line.price)}</p>
-                      <button type="button" onClick={() => saveForLater(line, false)} disabled={Boolean(doing)} className={`mt-2 h-9 rounded-full border border-gray-400 bg-white text-[13px] text-gray-900 hover:bg-gray-50 disabled:opacity-50 ${FOCUS}`}>
+                      {line.gone
+                        ? <p className="mt-1 text-[13px] font-medium text-red-700">Not on sale any more</p>
+                        : <p className="mt-1 text-[16px] font-semibold text-gray-900">{formatIndianPrice(line.price)}</p>}
+                      <button type="button" onClick={() => saveForLater(line, false)} disabled={Boolean(doing) || line.gone} className="btn-plain mt-2 h-9 text-[13px]">
                         {doing === 'move' ? 'Moving…' : 'Move to cart'}
                       </button>
-                      <button type="button" onClick={() => remove(line)} disabled={Boolean(doing)} className={`mt-1 min-h-9 self-start text-[13px] text-brand hover:underline disabled:opacity-50 ${FOCUS}`}>Delete</button>
+                      <button type="button" onClick={() => remove(line)} disabled={Boolean(doing)} className="mt-1 min-h-9 self-start text-[13px] text-brand hover:underline disabled:opacity-50">Delete</button>
                     </li>
                   );
                 })}
@@ -335,20 +344,20 @@ export default function CartPage() {
 
         {/* ── Subtotal box ──────────────────────────────────────────────── */}
         {active.length > 0 && (
-          <aside aria-label="Order summary" className="w-full shrink-0 lg:sticky lg:top-4 lg:w-80">
-            <div className="bg-white p-5">
+          <aside aria-label="Order summary" className="w-full shrink-0 lg:sticky lg:top-[calc(var(--header-h)+16px)] lg:w-80">
+            <div className="card p-5">
               <p className="text-[18px] text-gray-900">
-                Subtotal ({itemsWord(count)}): <span className="font-bold">{formatIndianPrice(subtotal)}</span>
+                Subtotal ({itemsWord(count)}): <span className="font-semibold">{formatIndianPrice(subtotal)}</span>
               </p>
               {fees ? (
                 <dl className="mt-3 space-y-1.5 border-t border-gray-200 pt-3 text-[13px] text-gray-700">
                   {fees.filter(([, v, always]) => v > 0 || always).map(([label, v]) => (
                     <div key={label} className="flex justify-between">
                       <dt>{label}</dt>
-                      <dd className={v === 0 ? 'font-medium text-green-700' : ''}>{v === 0 ? 'Free' : formatIndianPrice(v)}</dd>
+                      <dd className={v === 0 ? 'font-medium text-brand' : ''}>{v === 0 ? 'Free' : formatIndianPrice(v)}</dd>
                     </div>
                   ))}
-                  <div className="flex justify-between border-t border-gray-200 pt-2 text-[15px] font-bold text-gray-900">
+                  <div className="flex justify-between border-t border-gray-200 pt-2 text-[15px] font-semibold text-gray-900">
                     <dt>Order total</dt>
                     <dd>{formatIndianPrice(total)}</dd>
                   </div>
@@ -359,9 +368,9 @@ export default function CartPage() {
               ) : (
                 <p className="mt-2 text-[13px] text-gray-600">Delivery and fees are added at checkout.</p>
               )}
-              <Link href={buyHref} className={`mt-4 flex h-11 w-full items-center justify-center rounded-full bg-brand text-sm font-semibold text-white hover:bg-brand-dark ${FOCUS}`}>
-                Proceed to buy
-              </Link>
+              {blocked
+                ? <p role="status" className="mt-4 rounded-lg bg-red-50 px-3 py-2.5 text-[13px] text-red-800">{blocked}</p>
+                : <Link href={buyHref} className="btn mt-4 h-11 w-full text-sm">Proceed to buy</Link>}
               {!signedIn && <p className="mt-2 text-center text-[12px] text-gray-600">You sign in first. Your cart comes with you.</p>}
               <p className="mt-3 text-[12px] text-gray-600">
                 Cancel free before packing, return after delivery. <Link href="/policies/returns" className="text-brand hover:underline">Returns policy</Link>
@@ -375,11 +384,11 @@ export default function CartPage() {
       {active.length > 0 && (
         <div className="fixed inset-x-0 bottom-14 z-40 flex items-center justify-between gap-3 border-t border-gray-200 bg-white px-4 py-3 md:hidden">
           <p className="text-[14px] text-gray-900">
-            Subtotal: <span className="font-bold">{formatIndianPrice(subtotal)}</span>
+            Subtotal: <span className="font-semibold">{formatIndianPrice(subtotal)}</span>
           </p>
-          <Link href={buyHref} className={`flex h-11 shrink-0 items-center rounded-full bg-brand px-6 text-sm font-semibold text-white hover:bg-brand-dark ${FOCUS}`}>
-            Proceed to buy ({count})
-          </Link>
+          {blocked
+            ? <p className="text-right text-[13px] leading-snug text-red-800">{blocked}</p>
+            : <Link href={buyHref} className="btn h-11 shrink-0 px-6 text-sm">Proceed to buy ({count})</Link>}
         </div>
       )}
     </main>

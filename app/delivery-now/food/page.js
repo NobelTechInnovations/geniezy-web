@@ -8,7 +8,7 @@ export const metadata = { title: 'Food' };
 // products with pictures taken from other shopping sites).
 export default function Page() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-gray-50" />}>
+    <Suspense fallback={<div className="min-h-screen bg-canvas" />}>
       <DeliveryCategoryClient slug="food" title="Food" />
     </Suspense>
   );

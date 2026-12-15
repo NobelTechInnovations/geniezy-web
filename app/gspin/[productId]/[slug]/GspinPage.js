@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, use } from 'react';
+import { useState, useEffect, useRef, use } from 'react';
 import Link from 'next/link';
 import { Check } from 'lucide-react';
 import SafeRichText from '../../../shared/components/SafeRichText';
@@ -10,7 +10,7 @@ import ProductGallerySection from '@/app/components/product-detail/ProductGaller
 import ProductInfoSection from '@/app/components/product-detail/ProductInfoSection';
 import ProductCartSection from '@/app/components/product-detail/ProductCartSection';
 import { productApi, eventApi } from '@/app/redux/services/apiService';
-import { getLocationFromLocalStorage, locationLabel } from '@/app/components/common/LocationDropdown';
+import { getLocationFromLocalStorage, locationLabel } from '@/app/services/deliveryLocation';
 import { useDeliveryLocation } from '@/app/hooks/useDeliveryLocation';
 import { getCategoryRoute } from '@/app/shared/utils/getCategoryRoute';
 import usePageTitle from '@/app/hooks/usePageTitle';
@@ -19,8 +19,8 @@ import RecommendationRail from '@/app/components/common/RecommendationRail';
 import { useBrowsingHistory } from '@/app/hooks/useBrowsingHistory';
 import RecentViewProducts from '@/app/components/home/RecentViewProducts';
 import ProductReviews from '@/app/components/product-detail/ProductReviews';
-import { MoreInCategory, SponsoredInCategory, SameCategoryGrid } from '@/app/components/product-detail/CategoryRows';
-import SideDrawer from '@/app/components/common/SideDrawer';
+import { MoreInCategory, SameCategoryGrid } from '@/app/components/product-detail/CategoryRows';
+import SponsoredSpace from '@/app/components/ads/SponsoredSpace';
 import { cartService } from '@/app/services/cart/cartService';
 import ProductSkeleton from '@/app/components/product-detail/ProductSkeleton';
 import { wishlistApi } from '@/app/redux/services/apiService';
@@ -41,8 +41,6 @@ const ProductPage = ({ params }) => {
   const [productImages, setProductImages] = useState([]);
   const [isDataLoaded, setIsDataLoaded] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
-  const [isCartOpen, setIsCartOpen] = useState(false);
-  const [cartItems, setCartItems] = useState([]);
   const [cartMessage, setCartMessage] = useState({ show: false, type: '', message: '' });
   const [isWishlisted, setIsWishlisted] = useState(false);
   const policy = useOrderPolicy();
@@ -64,6 +62,8 @@ const ProductPage = ({ params }) => {
   const type = searchParams.get('type');
 
   const { addToHistory } = useBrowsingHistory();
+  const shown = useRef(null); // { gspin, product } on screen: refreshing the same product keeps the page up
+  const request = useRef({ key: '', promise: null }); // the newest load; answers to older ones are dropped
   const { ready: locationReady, location } = useDeliveryLocation();
   const locationKey = location ? `${location.latitude},${location.longitude}` : '';
   usePageTitle(productData?.title);
@@ -74,7 +74,7 @@ const ProductPage = ({ params }) => {
   }, []);
 
   // Function to fetch product data and images
-  const fetchProductDetailsAndImages = async (currentGspin, currentPid, currentType, currentPSku) => {
+  const fetchProductDetailsAndImages = async (currentGspin, currentPid, currentType, currentPSku, isLatest) => {
     // gspin (product_id) is the only required param — the backend looks up by
     // product_id directly; pid is a MongoDB _id hint that not all navigations supply.
     if (!currentGspin) {
@@ -83,7 +83,8 @@ const ProductPage = ({ params }) => {
       return;
     }
 
-    setLoading(true);
+    // Another option or delivery place of the same product: the page stays up while it refreshes.
+    if (shown.current?.gspin !== currentGspin) setLoading(true);
     setError(null);
 
     try {
@@ -108,14 +109,11 @@ const ProductPage = ({ params }) => {
         throw new Error('No product data received');
       }
 
-      // Fetch product images
-      // console.log('Fetching product images with params:', { gspin: currentGspin, pid: currentPid, type: currentType, p_sku: currentPSku });
-      const imagesResponse = await productApi.getProductImages(currentGspin, {
-        pid: currentPid,
-        type: currentType,
-        p_sku: currentPSku
-      });
+      // A link without an option (or with one that is gone) opens on the server's pick.
+      const sku = data.selected_combination?.sku || data.sku || currentPSku;
+      const imagesResponse = await productApi.getProductImages(currentGspin, { pid: currentPid, type: currentType, p_sku: sku });
       // console.log('Product images API Response:', imagesResponse);
+      if (!isLatest()) return;
 
       let images = [];
       let initialSelectedImageIndex = 0;
@@ -133,6 +131,11 @@ const ProductPage = ({ params }) => {
           }
       }
 
+      const amount = (v) => { const n = parseFloat(v?.$numberDecimal ?? v); return Number.isFinite(n) ? n : null; };
+      const price = amount(data.type === 'variable' && data.selected_combination ? data.selected_combination.price : data.price?.selling_price);
+      const mrp = amount(data.price?.mrp);
+      const below = price != null && mrp > price;
+
       // Transform API response to match UI requirements
       const transformedData = {
         id: data._id,
@@ -141,20 +144,10 @@ const ProductPage = ({ params }) => {
         brand: data.meta?.brand_details?.name || 'Generic',
         storeLink: "#",
         type: data.type,
-        // Handle price, original price, and discount based on product type
-        price: data.type === 'simple' ?
-          (data.price?.selling_price?.$numberDecimal || data.price?.selling_price) : // Check for $numberDecimal or direct value
-          (data.selected_combination?.price?.$numberDecimal || data.selected_combination?.price),
-        originalPrice: data.type === 'simple' && (data.price?.mrp?.$numberDecimal || data.price?.mrp) ?
-          (data.price?.mrp?.$numberDecimal || data.price?.mrp) :
-          (data.type === 'variable' && (data.selected_combination?.price?.mrp?.$numberDecimal || data.selected_combination?.price?.mrp) ?
-            (data.selected_combination?.price?.mrp?.$numberDecimal || data.selected_combination?.price?.mrp) :
-            null),
-        discount: data.type === 'simple' && (data.price?.mrp?.$numberDecimal || data.price?.mrp) && (data.price?.selling_price?.$numberDecimal || data.price?.selling_price) ?
-          Math.round((((data.price.mrp?.$numberDecimal || data.price.mrp) - (data.price.selling_price?.$numberDecimal || data.price.selling_price)) / (data.price.mrp?.$numberDecimal || data.price.mrp)) * 100) + '%' :
-          (data.type === 'variable' && (data.selected_combination?.price?.mrp?.$numberDecimal || data.selected_combination?.price?.mrp) && (data.selected_combination?.price?.selling_price?.$numberDecimal || data.selected_combination?.price?.selling_price) ?
-            Math.round((((data.selected_combination.price.mrp?.$numberDecimal || data.selected_combination.price.mrp) - (data.selected_combination.price.selling_price?.$numberDecimal || data.selected_combination.price.selling_price)) / (data.selected_combination.price.mrp?.$numberDecimal || data.selected_combination.price.mrp)) * 100) + '%' :
-            null),
+        sku,
+        price,
+        originalPrice: below ? mrp : null, // the M.R.P., when the price is below it
+        discount: below ? `${Math.round(((mrp - price) / mrp) * 100)}%` : null,
         // Ratings/reviews, "bought in past month" counters, card-issuer
         // cashback/EMI offers and third-party protection plans were all
         // hardcoded placeholder numbers (see git history) with no backing
@@ -198,9 +191,11 @@ const ProductPage = ({ params }) => {
             businessName: data.seller?.business?.business_name || null,
             customerCare: data.seller?.customer_care || null,
             rating: data.seller?.rating || null,
-            businessAddress: data.seller?.business?.business_address
-              ? [data.seller.business.pincode, data.seller.business.business_address].filter(Boolean).join(' ')
-              : null
+            // The service already joins the street address and pincode ("…, Mumbai, 400050").
+            businessAddress: data.seller?.address
+              || (data.seller?.business?.business_address
+                ? [data.seller.business.business_address, data.seller.business.pincode].filter(Boolean).join(', ')
+                : null)
         }
       };
 
@@ -233,23 +228,37 @@ const ProductPage = ({ params }) => {
       });
 
       // Set the flag to true after successful data load
+      shown.current = { gspin: currentGspin, product: transformedData };
       setIsDataLoaded(true);
 
     } catch (error) {
       // console.error('Error fetching data:', error);
-      setError(error.message || 'Failed to load product data');
+      if (!isLatest()) return;
+      request.current = { key: '', promise: null };
+      // 404: not sold here (any more); the page says so instead of reporting a fault.
+      setError(error.response?.status === 404 ? null : (error.response?.data?.message || error.message || 'Failed to load product data'));
+      shown.current = null;
       setProductData(null); // Clear data on error
       setProductImages([]); // Clear images on error
       setIsDataLoaded(false); // Reset flag on error
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
+  };
+
+  /** Loads the product with this option once, however many times it is asked for. */
+  const loadProduct = (sku) => {
+    const key = [gspin, type, sku, locationKey].join('|');
+    if (request.current.key !== key) {
+      const promise = fetchProductDetailsAndImages(gspin, pid, type, sku, () => request.current.key === key);
+      request.current = { key, promise };
+    }
+    return request.current.promise;
   };
 
   // Effect to fetch product data and images when params change
   useEffect(() => {
     if (!locationReady) return;
-    fetchProductDetailsAndImages(gspin, pid, type, p_sku);
+    loadProduct(p_sku);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gspin, pid, type, p_sku, locationReady, locationKey]); // product params, or the delivery location, changed
 
@@ -278,8 +287,8 @@ const ProductPage = ({ params }) => {
     try {
       const res = await wishlistApi.toggle({
         productId: gspin,
-        sku: p_sku,
-        type,
+        sku: productData?.sku || p_sku,
+        type: type || (productData?.type === 'simple' ? 'simple' : 'variable_combination'),
         title: productData?.title,
         images: productData?.images,
         price: productData?.price,
@@ -297,24 +306,24 @@ const ProductPage = ({ params }) => {
   const handleVariationSelectInPage = (variation) => {
     const currentSearchParams = new URLSearchParams(searchParams);
     currentSearchParams.set('p_sku', variation.sku);
+    loadProduct(variation.sku); // at once; the address follows
     // Preserve other existing search params
     const newUrl = `${window.location.pathname}?${currentSearchParams.toString()}`;
-    router.replace(newUrl);
-
-    // Explicitly re-fetch data for the selected variation
-    fetchProductDetailsAndImages(gspin, pid, type, variation.sku); // Pass the new sku
+    router.replace(newUrl, { scroll: false });
   };
 
   // Shared by both "Add to Cart" and "Buy Now" — the two buttons only
   // differ in where they send the user afterwards.
   const addProductToCartAndTrack = async () => {
+    await request.current.promise; // an option picked a moment ago: that one goes in, at its price
+    const product = shown.current?.product || productData;
     const cartData = {
       gspin,
-      pid,
-      p_sku,
+      pid: pid || product.id,
+      p_sku: product.sku || p_sku,
       type,
       quantity,
-      ...productData
+      ...product
     };
 
     const response = await cartService.addToCart(cartData);
@@ -322,10 +331,10 @@ const ProductPage = ({ params }) => {
     if (response.success) {
       // Server-side tracking — completes the view -> cart -> purchase
       // funnel the seller analytics endpoints report on.
-      const unitPrice = productData.price?.selling_price?.$numberDecimal
-        ?? productData.price?.selling_price
-        ?? productData.price?.$numberDecimal
-        ?? productData.price
+      const unitPrice = product.price?.selling_price?.$numberDecimal
+        ?? product.price?.selling_price
+        ?? product.price?.$numberDecimal
+        ?? product.price
         ?? null;
       eventApi.track({
         eventType: 'add_to_cart',
@@ -333,7 +342,7 @@ const ProductPage = ({ params }) => {
         // business key (productData is a transformed view-model that
         // doesn't carry it through under that name).
         productId: gspin,
-        categoryId: productData.category?._id,
+        categoryId: product.category?._id,
         anonId: getAnonymousId(),
         price: unitPrice != null ? Number(unitPrice) : null,
         quantity,
@@ -352,12 +361,13 @@ const ProductPage = ({ params }) => {
       if (response.success) {
         if (isMobile) {
           // Mobile: just show a toast — no redirect, user stays on PDP
-          showToast(`"${productData.title}" added to cart`);
+          showToast(`"${(shown.current?.product || productData).title}" added to cart`);
         } else {
           // Desktop: go to the add-to-cart confirmation page
-          const itemName = productData.title;
-          const itemImage = productData.images?.[0];
-          router.push(`/gp/cart?itemName=${encodeURIComponent(itemName)}&itemImage=${encodeURIComponent(itemImage)}`);
+          const added = shown.current?.product || productData;
+          const params = new URLSearchParams({ itemName: added.title });
+          if (added.images?.[0]) params.set('itemImage', added.images[0]);
+          router.push(`/gp/cart?${params}`);
         }
       } else {
         showToast(response.message || 'Could not add to cart', 'error');
@@ -393,23 +403,25 @@ const ProductPage = ({ params }) => {
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen">
-        <div className="text-red-500 mb-4">{error}</div>
-        <Link href="/" className="text-blue-500 hover:underline">
-          Return to Home
-        </Link>
-      </div>
+      <main className="flex min-h-[70vh] items-center justify-center bg-canvas px-4">
+        <div role="alert" className="card max-w-sm p-8 text-center">
+          <h1 className="text-lg font-semibold text-gray-900">We couldn&apos;t load this product</h1>
+          <p className="mb-5 mt-1 text-sm text-gray-600">{error}</p>
+          <Link href="/" className="btn h-11 px-6 text-sm">Back to home</Link>
+        </div>
+      </main>
     );
   }
 
   if (!productData) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen">
-        <div className="text-red-500 mb-4">Product not found</div>
-        <Link href="/" className="text-blue-500 hover:underline">
-          Return to Home
-        </Link>
-      </div>
+      <main className="flex min-h-[70vh] items-center justify-center bg-canvas px-4">
+        <div className="card max-w-sm p-8 text-center">
+          <h1 className="text-lg font-semibold text-gray-900">Product not found</h1>
+          <p className="mb-5 mt-1 text-sm text-gray-600">It isn&apos;t on sale on Oykloom right now.</p>
+          <Link href="/" className="btn h-11 px-6 text-sm">Back to home</Link>
+        </div>
+      </main>
     );
   }
 
@@ -435,7 +447,7 @@ const ProductPage = ({ params }) => {
   addDetail('Sold by', sellerName);
 
   const returnsRule = returnLabel(policy, productData.sameDayOnly);
-  const returnsText = returnsRule ? `${returnsRule}. Start a return from My orders.` : 'Start a return from My orders after delivery.';
+  const returnsText = returnsRule ? `${returnsRule}. Start a return from Your orders.` : 'Start a return from Your orders after delivery.';
   const deliveryText = productData.deliveryType === 'same_day'
     ? 'Delivered today from a store near you when you order in time.'
     : productData.deliveryType === 'standard'
@@ -443,28 +455,28 @@ const ProductPage = ({ params }) => {
       : 'Set your delivery location to see delivery for your area.';
 
   return (
-    <main className="flex flex-col min-h-screen bg-gray-50">
+    <main className="flex flex-col min-h-screen bg-canvas">
 
       {/* Breadcrumb: Home › department › … › leaf */}
-      <nav aria-label="Breadcrumb" className="bg-white border-b border-gray-200">
-        <div className="w-full px-3 sm:px-4 lg:px-6 py-2.5">
-          <div className="flex items-center gap-1.5 text-xs text-gray-500 overflow-x-auto whitespace-nowrap [scrollbar-width:none]">
+      <nav aria-label="Breadcrumb">
+        <div className="w-full px-3 sm:px-4 lg:px-6 pt-3">
+          <div className="flex items-center gap-1.5 text-[13px] text-gray-600 overflow-x-auto whitespace-nowrap [scrollbar-width:none]">
             <Link href="/" className="hover:text-brand transition-colors">Home</Link>
             {productData.categoryPath.map((c) => (
               <span key={c._id} className="flex items-center gap-1.5">
-                <span className="text-gray-300" aria-hidden="true">›</span>
+                <span className="text-gray-400" aria-hidden="true">›</span>
                 <Link href={getCategoryRoute(c)} className="hover:text-brand transition-colors">{c.name}</Link>
               </span>
             ))}
-            <span className="text-gray-300" aria-hidden="true">›</span>
+            <span className="text-gray-400" aria-hidden="true">›</span>
             <span className="text-gray-800 font-medium truncate max-w-[50vw]" aria-current="page">{productData.title}</span>
           </div>
         </div>
       </nav>
 
       {/* ── 3-col product section ─────────────────────────────────────── */}
-      <div className="w-full px-3 sm:px-4 lg:px-6 py-4 sm:py-5">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <div className="w-full py-3 sm:px-4 sm:py-4 lg:px-6">
+        <div className="card grid grid-cols-1 gap-5 rounded-none border-x-0 p-3 sm:rounded-2xl sm:border-x sm:p-5 lg:grid-cols-12 lg:gap-6">
           {/* Gallery — 5 cols */}
           <ProductGallerySection
             selectedImage={selectedImage}
@@ -500,12 +512,14 @@ const ProductPage = ({ params }) => {
         </div>
       </div>
 
-      {/* ── Description, then details and specifications ─────────── */}
+      {/* ── Sponsored, then the description, details and specifications ─── */}
       <div className="w-full px-3 sm:px-4 lg:px-6 pb-4 flex flex-col gap-4">
+        <SponsoredSpace space="strip" productId={gspin} />
+
         {productData.description && (
-          <section className="bg-white" aria-labelledby="pdp-description">
-            <div className="px-5 py-4 border-b border-gray-100">
-              <h2 id="pdp-description" className="text-base font-bold text-gray-900">About this product</h2>
+          <section className="card" aria-labelledby="pdp-description">
+            <div className="px-5 py-4 border-b border-gray-200">
+              <h2 id="pdp-description" className="text-base font-semibold text-gray-900">About this product</h2>
             </div>
             <SafeRichText
               text={productData.description}
@@ -515,14 +529,14 @@ const ProductPage = ({ params }) => {
         )}
 
         {detailRows.length > 0 && (
-          <section className="bg-white overflow-hidden" aria-labelledby="pdp-specs">
-            <div className="px-5 py-4 border-b border-gray-100">
-              <h2 id="pdp-specs" className="text-base font-bold text-gray-900">Product details</h2>
+          <section className="card overflow-hidden" aria-labelledby="pdp-specs">
+            <div className="px-5 py-4 border-b border-gray-200">
+              <h2 id="pdp-specs" className="text-base font-semibold text-gray-900">Product details</h2>
             </div>
             <dl className="grid grid-cols-1 lg:grid-cols-2 lg:gap-x-10 px-5 pb-2">
               {detailRows.map(([key, value]) => (
                 <div key={key} className="grid grid-cols-5 gap-3 py-2.5 border-b border-gray-100">
-                  <dt className="col-span-2 text-sm text-gray-500">{key}</dt>
+                  <dt className="col-span-2 text-sm text-gray-600">{key}</dt>
                   <dd className="col-span-3 text-sm text-gray-900 break-words">{value}</dd>
                 </div>
               ))}
@@ -532,11 +546,11 @@ const ProductPage = ({ params }) => {
 
         {/* What a buyer checks before ordering: who sells it, returns, delivery */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <section className="bg-white p-5" aria-labelledby="pdp-seller">
-            <h2 id="pdp-seller" className="text-sm font-bold text-gray-900">Sold by</h2>
+          <section className="card p-5" aria-labelledby="pdp-seller">
+            <h2 id="pdp-seller" className="text-sm font-semibold text-gray-900">Sold by</h2>
             <p className="mt-2 text-sm font-semibold text-gray-900">{sellerName}</p>
             {productData.seller?.businessAddress && (
-              <p className="mt-1 text-xs leading-relaxed text-gray-500">{productData.seller.businessAddress}</p>
+              <p className="mt-1 text-xs leading-relaxed text-gray-600">{productData.seller.businessAddress}</p>
             )}
             {productData.seller?.rating?.count > 0 ? (
               <p className="mt-2 text-xs text-gray-700">
@@ -544,6 +558,12 @@ const ProductPage = ({ params }) => {
               </p>
             ) : (
               <p className="mt-2 text-xs text-gray-500">No seller rating yet</p>
+            )}
+            {/* The seller hasn't given a customer-care contact yet: say so, and where to go meanwhile. */}
+            {!(productData.seller?.customerCare?.phone || productData.seller?.customerCare?.email) && (
+              <p className="mt-1 text-xs text-gray-600">
+                This seller hasn&apos;t added a customer-care contact yet. For help with an order, <Link href="/account/complaints?new=1" className="text-brand hover:underline">contact Oykloom</Link>.
+              </p>
             )}
             {(productData.seller?.customerCare?.phone || productData.seller?.customerCare?.email) && (
               <p className="mt-1 text-xs text-gray-700">
@@ -554,13 +574,13 @@ const ProductPage = ({ params }) => {
               </p>
             )}
           </section>
-          <section className="bg-white p-5" aria-labelledby="pdp-returns">
-            <h2 id="pdp-returns" className="text-sm font-bold text-gray-900">Returns &amp; refunds</h2>
+          <section className="card p-5" aria-labelledby="pdp-returns">
+            <h2 id="pdp-returns" className="text-sm font-semibold text-gray-900">Returns &amp; refunds</h2>
             <p className="mt-2 text-sm text-gray-700">{returnsText}</p>
             <Link href="/policies/returns" className="mt-2 inline-block text-xs font-medium text-brand hover:underline">Read the returns policy</Link>
           </section>
-          <section className="bg-white p-5" aria-labelledby="pdp-delivery">
-            <h2 id="pdp-delivery" className="text-sm font-bold text-gray-900">Delivery</h2>
+          <section className="card p-5" aria-labelledby="pdp-delivery">
+            <h2 id="pdp-delivery" className="text-sm font-semibold text-gray-900">Delivery</h2>
             <p className="mt-2 text-sm text-gray-700">{deliveryText}</p>
             <Link href="/policies/shipping" className="mt-2 inline-block text-xs font-medium text-brand hover:underline">Delivery charges and times</Link>
           </section>
@@ -579,9 +599,9 @@ const ProductPage = ({ params }) => {
         />
 
         {productData.htmlDescription && (
-          <section className="bg-white" aria-labelledby="pdp-from-seller">
-            <div className="px-5 py-4 border-b border-gray-100">
-              <h2 id="pdp-from-seller" className="text-base font-bold text-gray-900">From the seller</h2>
+          <section className="card" aria-labelledby="pdp-from-seller">
+            <div className="px-5 py-4 border-b border-gray-200">
+              <h2 id="pdp-from-seller" className="text-base font-semibold text-gray-900">From the seller</h2>
               <p className="text-xs text-gray-500 mt-0.5">Written by {productData.seller?.businessName || productData.seller?.name || 'the seller'}</p>
             </div>
             <SafeHtml html={productData.htmlDescription} className="px-5 py-5 text-sm text-gray-700 leading-relaxed" />
@@ -596,7 +616,7 @@ const ProductPage = ({ params }) => {
         />
         {parentCategory && <MoreInCategory category={parentCategory} leafId={leafCategory?._id} productId={gspin} />}
 
-        {parentCategory && <SponsoredInCategory category={parentCategory} productId={gspin} />}
+        <SponsoredSpace space="row" productId={gspin} title="Sponsored products related to this item" />
 
         <ProductReviews productId={gspin} productName={productData.title} />
 
@@ -604,12 +624,6 @@ const ProductPage = ({ params }) => {
 
         <RecentViewProducts exclude={gspin} />
       </div>
-
-      <SideDrawer
-        isOpen={isCartOpen}
-        onClose={() => setIsCartOpen(false)}
-        cartItems={cartItems}
-      />
     </main>
   );
 };

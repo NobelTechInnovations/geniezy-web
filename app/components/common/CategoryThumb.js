@@ -11,7 +11,7 @@ export default function CategoryThumb({ category, size = 'w-14 h-14', shape = 'r
   const src = category.thumbnail || category.image || category.image_gallery?.[0];
   if (!src || failed) {
     return (
-      <div className={`${size} ${shape} shrink-0 bg-brand/10 text-brand flex items-center justify-center text-lg font-bold`} aria-hidden="true">
+      <div className={`${size} ${shape} shrink-0 bg-brand-soft text-brand flex items-center justify-center text-lg font-semibold`} aria-hidden="true">
         {category.name?.[0]?.toUpperCase() || '?'}
       </div>
     );

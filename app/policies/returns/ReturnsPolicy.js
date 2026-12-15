@@ -26,7 +26,7 @@ export default function ReturnsPolicy() {
   const returnReasons = Object.values(o?.return_reasons || {});
 
   return (
-    <article className="prose-sm max-w-none text-gray-700">
+    <div className="max-w-none text-gray-700">
       {failed && (
         <p role="alert" className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
           The current return windows could not be loaded. Your order page always shows the exact date you can return each item until.
@@ -77,6 +77,6 @@ export default function ReturnsPolicy() {
       <p className="mt-8 rounded-lg bg-gray-50 px-4 py-3 text-sm">
         Something not right? See <Link href="/help" className="font-medium text-brand hover:underline">Help &amp; FAQs</Link> and quote your order number when you contact us.
       </p>
-    </article>
+    </div>
   );
 }
