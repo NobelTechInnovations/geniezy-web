@@ -82,13 +82,21 @@ export const shortDate = (d) => (d ? new Date(d).toLocaleDateString('en-IN', dat
 /** "8 Dec, 4:05 pm" */
 export const dateTime = (d) => (d ? new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
 
+/** The refund of this order's return, or else all its refunds as one line. */
+export const mainRefund = (order) => (order?.return_request ? order.refunds?.find((x) => x.reason === 'return') || (order.refunds ? null : order.refund_info) : order?.refund_info) || null;
+
+/** What each refund is for. */
+export const REFUND_REASON = { cancellation: 'Cancelled order', return: 'Returned item', missing_item: 'Missing item', not_delivered: 'Order not delivered' };
+
 /**
  * Where a return or refund stands, for the returns page and order details:
  * { key, label, tone, step } with step 0 requested · 1 approved · 2 item back · 3 refund started · 4 refunded.
  */
 export function returnStage(order) {
   const r = order?.return_request;
-  const refund = order?.refund_info;
+  // An order can have several refunds: a return is judged by its own, not by one for a missing item.
+  const refund = mainRefund(order);
+  if (!r && refund?.reason === 'missing_item') return null; // the rest of the order goes on
   if (refund?.status === 'processed') return { key: 'refunded', label: 'Refunded', tone: 'bg-brand-soft text-brand', step: 4 };
   if (['initiated', 'processing', 'failed'].includes(refund?.status)) return { key: 'refund_started', label: 'Refund started', tone: 'bg-info-50 text-info-700', step: 3 };
   if (!r) return null;

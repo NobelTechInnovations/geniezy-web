@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { FiCopy, FiCheck, FiTruck, FiRotateCcw, FiXCircle, FiExternalLink } from 'react-icons/fi';
-import { CANCELLED_BY, RETURN_STEPS, dateTime, refundMethodText, returnStage, rupees, shortDate } from '@/app/shared/orderStatus';
+import { CANCELLED_BY, REFUND_REASON, RETURN_STEPS, dateTime, refundMethodText, returnStage, rupees, shortDate } from '@/app/shared/orderStatus';
 
 const card = 'card p-5';
 
@@ -133,13 +133,19 @@ export function ReturnPanel({ order }) {
 }
 
 /** Refund status: started (with the date it should arrive by) or done. */
-export function RefundPanel({ refund }) {
+/** One panel per refund: an order can have several (a missing item, then a return). */
+export function RefundPanels({ order }) {
+  const list = order.refunds?.length ? order.refunds : order.refund_info ? [order.refund_info] : [];
+  return list.map((r, i) => <RefundPanel key={`${r.reason}-${i}`} refund={r} id={`refund-title-${i}`} about={list.length > 1 ? REFUND_REASON[r.reason] : null} />);
+}
+
+function RefundPanel({ refund, id, about }) {
   if (!refund?.status) return null;
   const done = refund.status === 'processed';
   return (
-    <section className={`${card} ${done ? 'border-brand/30' : 'border-info-200'}`} aria-labelledby="refund-title">
-      <h2 id="refund-title" className="mb-1 text-sm font-semibold text-gray-900">
-        {done ? `Refunded ${rupees(refund.amount)}` : `Refund of ${rupees(refund.amount)} started`}
+    <section className={`${card} ${done ? 'border-brand/30' : 'border-info-200'}`} aria-labelledby={id}>
+      <h2 id={id} className="mb-1 text-sm font-semibold text-gray-900">
+        {done ? `Refunded ${rupees(refund.amount)}` : `Refund of ${rupees(refund.amount)} started`}{about ? ` · ${about}` : ''}
       </h2>
       <p className="text-sm text-gray-600">
         {done

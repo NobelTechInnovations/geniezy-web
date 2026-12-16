@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FiChevronLeft, FiChevronRight, FiPackage, FiRotateCcw } from "react-icons/fi";
 import { orderApi } from "../redux/services/apiService";
-import { RETURN_STEPS, refundMethodText, returnStage, rupees, shortDate } from "../shared/orderStatus";
+import { REFUND_REASON, RETURN_STEPS, mainRefund, refundMethodText, returnStage, rupees, shortDate } from "../shared/orderStatus";
 import usePageTitle from "../hooks/usePageTitle";
 
 /** The buyer's returns and refunds (cancellation refunds included), newest first. */
@@ -66,7 +66,7 @@ export default function ReturnsPage() {
               {orders.map((o) => {
                 const r = o.return_request;
                 const stage = returnStage(o);
-                const refund = o.refund_info;
+                const refund = mainRefund(o);
                 const first = (r?.items?.[0]?.name) || o.items?.[0]?.product_instance?.name || "Order";
                 const img = o.items?.[0]?.product_instance?.image;
                 return (
@@ -79,7 +79,7 @@ export default function ReturnsPage() {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <p className="truncate text-sm font-medium text-gray-900">
-                            {r ? `Return: ${first}${(r.items?.length || 0) > 1 ? ` +${r.items.length - 1} more` : ""}` : `Refund for cancelled order`}
+                            {r ? `Return: ${first}${(r.items?.length || 0) > 1 ? ` +${r.items.length - 1} more` : ""}` : `Refund: ${(REFUND_REASON[refund?.reason] || "cancelled order").toLowerCase()}`}
                           </p>
                           {stage && <span className={`rounded-full px-3 py-1 text-xs font-semibold ${stage.tone}`}>{stage.label}</span>}
                         </div>

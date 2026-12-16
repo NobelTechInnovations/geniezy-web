@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { FiChevronLeft, FiPackage, FiMapPin, FiCreditCard, FiHelpCircle, FiRotateCcw, FiXCircle, FiMessageSquare } from "react-icons/fi";
 import { orderApi } from "@/app/redux/services/apiService";
 import { ORDER_STEPS, DELIVERY_TYPE, DeliveryBadge, PAYMENT_METHOD, STOPPED_HELP, isStopped, rupees, statusLabel, statusTone, stepIndex, shortDate, dateTime } from "@/app/shared/orderStatus";
-import { TrackingPanel, CancellationPanel, ReturnPanel, RefundPanel } from "@/app/components/orders/OrderPanels";
+import { TrackingPanel, CancellationPanel, ReturnPanel, RefundPanels } from "@/app/components/orders/OrderPanels";
 import CancelOrderDialog from "@/app/components/orders/CancelOrderDialog";
 import ReturnRequestDialog from "@/app/components/orders/ReturnRequestDialog";
 import { useToast } from "@/app/components/ui/Toast";
@@ -229,7 +229,7 @@ export default function OrderDetailPage({ params }) {
 
         <div className="space-y-4 mb-5">
           <CancellationPanel order={order} />
-          <RefundPanel refund={order.refund_info} />
+          <RefundPanels order={order} />
           <ReturnPanel order={order} />
           <TrackingPanel tracking={order.tracking} />
         </div>
@@ -265,7 +265,7 @@ export default function OrderDetailPage({ params }) {
             <p className="text-sm text-gray-700">{PAYMENT_METHOD[payMethod] || "Cash on delivery"}</p>
             <p className="text-sm text-gray-500 mt-3">Payment status</p>
             <p className="text-sm font-medium text-gray-800">
-              {order.refund_info?.status === "processed" ? "Refunded"
+              {order.refund_info?.status === "processed" ? (order.refund_info.amount < total ? `${rupees(order.refund_info.amount)} refunded` : "Refunded")
                 : paid ? "Paid"
                   : isStopped(order.status) ? "Nothing to pay"
                     : (payMethod || "cod") === "cod" && stepIdx < 4 ? `Pay ${rupees(total)} when it arrives`
