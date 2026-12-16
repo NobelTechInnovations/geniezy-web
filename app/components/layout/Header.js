@@ -166,6 +166,8 @@ const Header = () => {
         <div className="hidden border-t border-gray-100 md:block">
           <div className="flex h-11 items-center gap-1 px-4 lg:px-6">
             <MegaMenu departments={departments} />
+            {/* Ad strip right after the menu: real seller campaigns only, empty without one */}
+            <HeaderAd />
             <nav aria-label="Departments" className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto pr-6 [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] [scrollbar-width:none]">
               {loading ? (
                 <MenuSkeleton />
@@ -181,7 +183,6 @@ const Header = () => {
                 ))
               )}
             </nav>
-            <HeaderAd />
           </div>
         </div>
       </header>

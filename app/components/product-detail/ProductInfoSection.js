@@ -139,19 +139,19 @@ const ProductInfoSection = ({ productData, productId, onVariationSelect }) => {
         <p className="text-[13px] text-gray-600">Inclusive of all taxes</p>
       </div>
 
-      {/* Offers: side by side, scroll on a phone */}
+      {/* Offers: a grid that wraps to the next row; nothing scrolls sideways */}
       {offers.length > 0 && (
         <section aria-labelledby="pdp-offers" className="border-t border-gray-200 pt-3">
           <h2 id="pdp-offers" className="flex items-center gap-1.5 text-[15px] font-semibold text-gray-900">
             <Tag className="h-4 w-4 text-brand" aria-hidden="true" /> Offers
           </h2>
-          <ul className="mt-2 -mx-1 flex snap-x gap-2.5 overflow-x-auto px-1 pb-1 scroll-premium">
+          <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(132px,1fr))] gap-2">
             {offers.map((o) => (
-              <li key={o.title} className="flex w-[160px] shrink-0 snap-start flex-col rounded-xl border border-gray-200 bg-white p-3">
-                <p className="text-[13px] font-semibold text-gray-900">{o.title}</p>
-                <p className="mt-1 text-[12px] leading-[1.35] text-gray-700">{o.text}</p>
+              <li key={o.title} className="flex min-w-0 flex-col rounded-lg border border-gray-200 bg-white px-2.5 py-2">
+                <p className="text-[12.5px] font-semibold leading-4 text-gray-900">{o.title}</p>
+                <p className="mt-0.5 text-[11.5px] leading-[1.35] text-gray-700">{o.text}</p>
                 {o.href && (
-                  <Link href={o.href} className="mt-auto pt-1.5 text-[12px] font-medium text-brand hover:underline">{o.link}</Link>
+                  <Link href={o.href} className="mt-auto pt-1 text-[11.5px] font-medium text-brand hover:underline">{o.link}</Link>
                 )}
               </li>
             ))}
@@ -160,7 +160,7 @@ const ProductInfoSection = ({ productData, productId, onVariationSelect }) => {
       )}
 
       {variations.length > 0 && (
-        <OptionPicker variations={variations} selected={selectedVariation} onSelect={handleVariationSelect} />
+        <OptionPicker variations={variations} selected={selectedVariation} onSelect={handleVariationSelect} mainImage={productData.mainImage} />
       )}
 
       {/* Services: returns, delivery, ways to pay */}

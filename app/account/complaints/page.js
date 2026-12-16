@@ -17,6 +17,45 @@ const STATUS = {
 };
 const when = (d) => (d ? new Date(d).toLocaleString("en-IN", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
 
+const AUTHOR = { staff: "Oykloom support", buyer: "You" };
+const BUBBLE = { staff: "bg-brand-faint text-gray-800", seller: "bg-amber-50 text-gray-800", buyer: "bg-gray-50 text-gray-700" };
+
+/** The buyer's reply box: staff read it, and for an order its seller too (without your phone or email). */
+function ReplyBox({ complaint, onSent }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  if (!complaint.can_reply) return null;
+  const send = async (e) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      const r = await complaintApi.reply(complaint.reference, text.trim());
+      setText("");
+      onSent(r.data);
+    } catch (err) {
+      setError(err.response?.data?.message || "Could not send your message");
+    } finally {
+      setBusy(false);
+    }
+  };
+  const id = `reply-${complaint.reference}`;
+  return (
+    <form onSubmit={send} className="space-y-2">
+      <label htmlFor={id} className="text-xs font-medium text-gray-600">Reply</label>
+      <textarea id={id} rows={3} maxLength={2000} value={text} onChange={(e) => setText(e.target.value)} className="field w-full px-3 py-2 text-sm"
+        placeholder={complaint.order_number ? "Write to Oykloom support and the seller" : "Write to Oykloom support"} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-gray-500">{complaint.order_number ? "The seller sees your first name and this chat, never your phone or email." : "Only Oykloom support reads this."}</p>
+        <button type="submit" disabled={busy || !text.trim()} className="btn min-h-10 px-5 text-sm">{busy ? "Sending…" : "Send"}</button>
+      </div>
+      {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+    </form>
+  );
+}
+
 /** The buyer's complaints: file one (reference at once) and follow each to a decision. */
 export default function ComplaintsPage() {
   return (
@@ -165,11 +204,12 @@ function Complaints() {
                           ? <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900"><strong>Not upheld:</strong> {c.resolution}</p>
                           : <p className="rounded-lg bg-brand-soft p-3 text-sm text-brand-dark"><strong>Decision:</strong> {c.resolution}</p>)}
                         {c.messages.map((m, i) => (
-                          <div key={i} className={`rounded-lg p-3 text-sm ${m.from === "staff" ? "bg-brand-faint text-gray-800" : "bg-gray-50 text-gray-700"}`}>
-                            <p className="mb-1 text-xs text-gray-500">{m.from === "staff" ? "Oykloom support" : "You"} · {when(m.at)}</p>
+                          <div key={i} className={`rounded-lg p-3 text-sm ${BUBBLE[m.from] || BUBBLE.buyer}`}>
+                            <p className="mb-1 text-xs text-gray-500">{m.from === "seller" ? `Seller · ${m.by_name || "the shop"}` : AUTHOR[m.from] || "You"} · {when(m.at)}</p>
                             <p className="whitespace-pre-wrap">{m.text}</p>
                           </div>
                         ))}
+                        <ReplyBox complaint={c} onSent={(updated) => setItems((list) => list.map((x) => (x.reference === updated.reference ? updated : x)))} />
                       </div>
                     )}
                   </li>

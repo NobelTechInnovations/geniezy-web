@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useSearchParams } from 'next/navigation';
-import { FiStar, FiCheckCircle, FiEdit2 } from 'react-icons/fi';
+import { FiStar, FiCheckCircle, FiEdit2, FiClock, FiAlertCircle } from 'react-icons/fi';
 import Dialog from '@/app/components/ui/Dialog';
 import { useToast } from '@/app/components/ui/Toast';
 import Stars from '@/app/components/ui/Stars';
@@ -43,7 +43,21 @@ function ReviewDialog({ productName, initial, onClose, onSaved, productId }) {
   const [form, setForm] = useState({ rating: initial?.rating || 0, title: initial?.title || '', body: initial?.body || '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  const remove = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      const r = await reviewApi.remove(productId);
+      showToast(r?.message || 'Your review is deleted');
+      onSaved(null);
+    } catch (err) {
+      setError(err?.response?.data?.message || 'Could not delete your review. Try again.');
+      setBusy(false);
+    }
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -69,6 +83,11 @@ function ReviewDialog({ productName, initial, onClose, onSaved, productId }) {
       busy={busy}
       footer={(
         <>
+          {initial && (confirmDelete ? (
+            <button type="button" onClick={remove} disabled={busy} className={`btn-plain ${btn} mr-auto !border-red-300 !text-red-700`}>Yes, delete it</button>
+          ) : (
+            <button type="button" onClick={() => setConfirmDelete(true)} disabled={busy} className={`btn-plain ${btn} mr-auto`}>Delete review</button>
+          ))}
           <button type="button" onClick={onClose} disabled={busy} className={`btn-plain ${btn}`}>Cancel</button>
           <button type="submit" form="review-form" disabled={busy} className={`btn ${btn}`}>
             {busy && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden="true" />}
@@ -106,6 +125,10 @@ function ReviewDialog({ productName, initial, onClose, onSaved, productId }) {
           />
           <p className="mt-1 text-right text-xs text-gray-500">{form.body.length}/3000</p>
         </div>
+        <p className="text-xs leading-relaxed text-gray-500">
+          Reviews are checked before they go live, usually within minutes. Write about the product and your delivery;
+          leave out phone numbers, emails, links and abusive words.
+        </p>
         {error && <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       </form>
     </Dialog>
@@ -136,9 +159,26 @@ function ReviewItem({ review }) {
   );
 }
 
+/** Where the buyer's own review stands, while it isn't public (or after it was taken down). */
+function MyReviewStatus({ review }) {
+  if (!review || review.status === 'published') return null;
+  const waiting = review.status === 'pending' || review.status === 'flagged';
+  return (
+    <div role="status" className={`rounded-lg border px-3 py-2.5 text-sm ${waiting ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-red-200 bg-red-50 text-red-800'}`}>
+      <p className="flex items-center gap-1.5 font-semibold">
+        {waiting ? <FiClock aria-hidden="true" /> : <FiAlertCircle aria-hidden="true" />}
+        Your review: {review.status_label}
+      </p>
+      {review.status_note && <p className="mt-0.5 leading-relaxed">{review.status_note}</p>}
+    </div>
+  );
+}
+
 /**
- * Ratings and reviews. Anyone can read them; a buyer can rate a product once
- * it has been delivered to them, and edit that review later.
+ * Ratings and reviews. Anyone can read the published ones; a buyer can rate
+ * a product once it has been delivered to them (a verified purchase), and
+ * edit or delete that review later. New and edited reviews go live after
+ * Oykloom's checks; the buyer sees where theirs stands.
  */
 export default function ProductReviews({ productId, productName }) {
   const pathname = usePathname();
@@ -184,7 +224,7 @@ export default function ProductReviews({ productId, productName }) {
   ) : null;
 
   return (
-    <section aria-labelledby="pdp-reviews" className="card">
+    <section id="reviews" aria-labelledby="pdp-reviews" className="card scroll-mt-32">
       <div className="flex items-center justify-between gap-3 border-b border-gray-200 px-5 py-4">
         <h2 id="pdp-reviews" className="scroll-mt-32 text-base font-semibold text-gray-900 sm:text-lg">Ratings &amp; reviews</h2>
         {summary.count > 0 && (
@@ -248,6 +288,7 @@ export default function ProductReviews({ productId, productName }) {
                 <p className="mt-1 text-sm text-gray-500">Reviews come from buyers who received this product.</p>
               </div>
             )}
+            <MyReviewStatus review={viewer.my_review} />
             {action}
           </div>
 

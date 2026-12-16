@@ -94,8 +94,10 @@ export default function TermsPage() {
 
       <H2 id="reviews">8. Reviews and ratings</H2>
       <List>
-        <li>Only shoppers who received a product can review it. A product’s rating is the average of its reviews.</li>
-        <li>Reviews must be honest, about the product, and free of abuse, advertising and personal details. We remove reviews that break these rules; we do not remove a review because it is negative.</li>
+        <li>Only shoppers who received a product can review it, so every review is marked “Verified purchase”. A product’s rating is the average of its published reviews.</li>
+        <li>Reviews must be honest, about the product, and free of abuse, advertising and personal details. Every new or edited review is checked before it goes live, usually within minutes; reviews our checks hold back are read by our team. We remove reviews that break these rules; we do not remove a review because it is negative.</li>
+        <li>If your reviews look like spam (many at once, the same text again, links or phone numbers), new ones wait for our team for up to 30 days.</li>
+        <li>A seller may ask Oykloom to email you once, within 60 days of delivery, to invite a review of an item, and may ask you once to reconsider a 1- or 2-star review. Oykloom sends these emails; the seller never sees your email address and cannot offer anything in return for a review or a change. You never have to change your review.</li>
       </List>
 
       <H2 id="fair-use">9. Using Oykloom fairly</H2>

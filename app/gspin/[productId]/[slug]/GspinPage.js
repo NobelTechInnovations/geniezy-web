@@ -166,8 +166,15 @@ const ProductPage = ({ params }) => {
           ['SKU', data.selected_combination?.sku || data.unified_sku],
         ].filter(([, v]) => v),
         images: images,
+        // The product's main photo, for option buttons without a photo of their own
+        // (older servers don't send it: the first gallery photo that isn't this option's own).
+        mainImage: data.main_image
+          || images.find((u) => !(data.selected_combination?.imageUrl || []).includes(u))
+          || images[0] || null,
         description: data.description?.description || '',
         htmlDescription: data.description?.html_description || '',
+        // The seller's Product story (rich content from the seller panel), or null.
+        story: data.story?.html ? data.story : null,
         features: data.meta?.attributes?.map(attr => `${attr.name}: ${attr.value}`) || [],
         specifications: Object.fromEntries(
           data.meta?.attributes?.map(attr => [attr.name, attr.value]) || []
@@ -525,6 +532,19 @@ const ProductPage = ({ params }) => {
               text={productData.description}
               className="px-5 py-4 text-sm text-gray-700 leading-relaxed prose prose-sm max-w-none"
             />
+          </section>
+        )}
+
+        {/* The seller's Product story: their own rich section (photos, layouts), sanitised when saved */}
+        {productData.story && (
+          <section className="card overflow-hidden" aria-labelledby="pdp-story">
+            <div className="px-5 py-4 border-b border-gray-200">
+              <h2 id="pdp-story" className="text-base font-semibold text-gray-900">Product story</h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                From {productData.brand && productData.brand !== 'Generic' ? productData.brand : (productData.seller?.businessName || productData.seller?.name || 'the seller')}
+              </p>
+            </div>
+            <SafeHtml html={productData.story.html} className="mx-auto max-w-5xl px-5 py-5 text-[15px] leading-relaxed text-gray-700" />
           </section>
         )}
 

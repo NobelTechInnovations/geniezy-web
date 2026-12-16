@@ -47,45 +47,43 @@ export function AdCard({ product, small = false }) {
   );
 }
 
-/** One sponsored product across the full width, with what buyers say about it and a Shop now button. */
+/**
+ * One sponsored product as a compact card: photo, title, price and a small
+ * Shop now button. It never stretches across the page (at most 540px).
+ */
 export function AdSpotlight({ product }) {
   const report = useAdClick(product);
   const { value, mrp, discount } = cardPrice(product);
   return (
-    <Link href={hrefOf(product)} onClick={report} className="card group flex flex-wrap items-center gap-x-5 gap-y-3 p-3.5 hover:border-gray-300 hover:shadow-md sm:flex-nowrap sm:p-5">
-      <span className="block h-28 w-28 shrink-0 overflow-hidden rounded-xl bg-tile sm:h-36 sm:w-36">
-        <S3Image src={product.images?.[0]?.thumbnail_image} alt="" className="h-full w-full p-2" objectFit="contain" imgClassName="mix-blend-multiply" />
+    <Link href={hrefOf(product)} onClick={report} className="card group flex w-full max-w-[540px] items-center gap-3 p-2.5 hover:border-gray-300 hover:shadow-md">
+      <span className="block h-[76px] w-[76px] shrink-0 overflow-hidden rounded-lg bg-tile">
+        <S3Image src={product.images?.[0]?.thumbnail_image} alt="" className="h-full w-full p-1.5" objectFit="contain" imgClassName="mix-blend-multiply" />
       </span>
-      <span className="min-w-0 flex-1 basis-40">
-        <span className="block text-[12px] text-gray-500">Sponsored</span>
-        {product.brand && <span className="mt-0.5 block truncate text-sm font-semibold text-gray-900">{product.brand}</span>}
-        <span className="line-clamp-2 text-[15px] leading-snug text-gray-900 group-hover:text-brand sm:text-lg">{product.title}</span>
-        <Rating rating={product.rating} className="mt-1.5" />
-        {product.bought_month > 0 && <span className="mt-0.5 block text-[12.5px] text-gray-600">{compact.format(product.bought_month)}+ bought in past month</span>}
-      </span>
-      <span className="flex w-full shrink-0 items-center justify-between gap-4 sm:w-auto sm:flex-col sm:items-end sm:gap-3">
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[11px] leading-4 text-gray-500">
+          Sponsored{product.brand ? <> · <span className="font-semibold text-gray-700">{product.brand}</span></> : null}
+        </span>
+        <span className="line-clamp-2 text-[13.5px] leading-[18px] text-gray-900 group-hover:text-brand">{product.title}</span>
+        <Rating rating={product.rating} className="mt-0.5" />
         {value != null && (
-          <span className="sm:text-right">
-            <span className="text-xl font-semibold tracking-tight text-gray-900 sm:text-2xl">{formatRupees(value)}</span>
-            {(mrp || discount > 0) && (
-              <span className="ml-2 text-[12.5px] text-gray-600 sm:ml-0 sm:block">
-                {mrp && <>M.R.P. <s>{formatRupees(mrp)}</s></>} {discount > 0 && <span className="font-semibold text-brand">{discount}% off</span>}
-              </span>
-            )}
+          <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5">
+            <span className="text-[15px] font-semibold text-gray-900">{formatRupees(value)}</span>
+            {mrp && <s className="text-[11.5px] text-gray-600">{formatRupees(mrp)}</s>}
+            {discount > 0 && <span className="text-[11.5px] font-semibold text-brand">{discount}% off</span>}
           </span>
         )}
-        <span className="btn h-10 px-5 text-sm group-hover:bg-brand-dark">Shop now</span>
       </span>
+      <span className="btn hidden h-8 shrink-0 px-3 text-[13px] group-hover:bg-brand-dark sm:inline-flex">Shop now</span>
     </Link>
   );
 }
 
-/** One line for the department row of the header. */
+/** One line in the header's ad strip. */
 export function AdChip({ product }) {
   const report = useAdClick(product);
   const { value } = cardPrice(product);
   return (
-    <Link href={hrefOf(product)} onClick={report} title={product.title} className="group flex h-9 w-64 items-center gap-2 rounded-lg border border-gray-200 bg-white pl-1 pr-2.5 hover:border-gray-300 hover:bg-gray-50">
+    <Link href={hrefOf(product)} onClick={report} title={product.title} className="group flex h-9 w-52 items-center gap-2 rounded-lg border border-gray-200 bg-white pl-1 pr-2.5 hover:border-gray-300 hover:bg-gray-50 lg:w-60">
       <span className="block h-7 w-7 shrink-0 overflow-hidden rounded-md bg-tile">
         <S3Image src={product.images?.[0]?.thumbnail_image} alt="" className="h-full w-full p-0.5" objectFit="contain" imgClassName="mix-blend-multiply" />
       </span>

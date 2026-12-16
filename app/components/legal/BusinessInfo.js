@@ -85,7 +85,7 @@ export function FooterCare() {
   const b = useSiteInfo()?.business;
   if (!b?.support_email && !b?.support_phone) return null;
   return (
-    <ul className="mt-3 space-y-1 text-xs text-gray-500">
+    <ul className="mt-2 space-y-0.5 text-xs text-gray-500">
       <li className="font-semibold text-gray-700">Customer care{b.support_hours ? ` (${b.support_hours})` : ''}</li>
       {b.support_phone && <li><a href={tel(b.support_phone)} className="hover:text-brand">{b.support_phone}</a></li>}
       {b.support_email && <li><a href={`mailto:${b.support_email}`} className="hover:text-brand">{b.support_email}</a></li>}

@@ -313,6 +313,8 @@ export const complaintApi = {
   get: async (reference) => (await api.get(getVersionedEndpoint('v1', 'complaints', encodeURIComponent(reference)))).data,
   /** { category, subject, details, order_number? } → { reference, … } */
   file: async (body) => (await api.post(getVersionedEndpoint('v1', 'complaints', ''), body)).data,
+  /** The buyer's reply in the complaint's chat (staff and, for an order, the seller read it). */
+  reply: async (reference, text) => (await api.post(`${getVersionedEndpoint('v1', 'complaints', encodeURIComponent(reference))}/messages`, { text })).data,
 };
 
 export const orderApi = {
@@ -585,10 +587,16 @@ export const reviewApi = {
     const response = await api.get(endpoint, { params: { page, sort } });
     return response.data;
   },
-  /** Adds or edits the signed-in buyer's review: { rating, title, body }. Only after delivery. */
+  /** Adds or edits the signed-in buyer's review: { rating, title, body }. Only after delivery; it goes live after the checks. */
   save: async (productId, review, version = 'v1') => {
     const endpoint = getVersionedEndpoint(version, 'reviews', encodeURIComponent(productId));
     const response = await api.post(endpoint, review);
+    return response.data;
+  },
+  /** Deletes the signed-in buyer's review of the product. */
+  remove: async (productId, version = 'v1') => {
+    const endpoint = getVersionedEndpoint(version, 'reviews', encodeURIComponent(productId));
+    const response = await api.delete(endpoint);
     return response.data;
   },
 };

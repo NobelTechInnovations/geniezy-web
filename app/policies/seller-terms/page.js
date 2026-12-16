@@ -87,6 +87,9 @@ export default function SellerTermsPage() {
         <li>No fake orders or reviews, no paying for ratings, and no asking shoppers to buy outside Oykloom.</li>
         <li>No counterfeit, stolen, prohibited or unsafe goods.</li>
         <li>Answer shoppers and our team politely and in good time.</li>
+        <li>Talk to shoppers only in the complaint chat in your seller panel. Don’t share phone numbers, emails or links there, or ask to talk elsewhere.</li>
+        <li>Use a shopper’s name, address and phone number only to ship their order or collect their return, and never keep, share or market to them. <A href="/policies/data-sharing">When we share your details</A> explains what you see and when.</li>
+        <li>Ask for a review or for a review to be reconsidered only through your seller panel, and never offer anything in return.</li>
       </List>
 
       <H2 id="ending">9. Suspension and leaving</H2>

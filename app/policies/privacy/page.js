@@ -60,7 +60,7 @@ export default function PrivacyPage() {
 
       <H2 id="share">4. Who we share it with</H2>
       <List>
-        <li><strong>The seller of your order:</strong> your name, phone number, delivery address and the items, so they can pack and ship it.</li>
+        <li><strong>The seller of your order:</strong> your first name, initial, PIN code and the items; and your full name, address and phone number only while they ship a standard order to you or collect a return. See <A href="/policies/data-sharing">when we share your details</A>.</li>
         <li><strong>Delivery partners:</strong> your name, phone number, address and the delivery code.</li>
         <li><strong>PayU</strong>, our payment partner, for online payments and refunds.</li>
         <li><strong>Messaging providers</strong> that deliver login codes and order updates by WhatsApp, SMS or email.</li>

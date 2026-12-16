@@ -10,6 +10,7 @@ export const metadata = {
 const POLICIES = [
   { href: '/policies/terms', title: 'Terms of use', text: 'Accounts, orders, prices, payments, reviews, and how results are ranked.' },
   { href: '/policies/privacy', title: 'Privacy policy', text: 'What personal data we collect, why, who sees it, and your rights.' },
+  { href: '/policies/data-sharing', title: 'When we share your details', text: 'What a seller sees of your name, address and phone, when, and how you talk to a seller.' },
   { href: '/policies/cookies', title: 'Cookie policy', text: 'What we store on your device, and how to change your choice.' },
   { href: '/policies/returns', title: 'Cancellation, return & refund policy', text: 'When you can cancel or return, and how refunds reach you.' },
   { href: '/policies/shipping', title: 'Shipping & delivery policy', text: 'Same-day and standard delivery, fees and tracking.' },
