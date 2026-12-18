@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { getLocationFromLocalStorage } from '../../services/deliveryLocation';
 import LocationGateModal from './LocationGateModal';
 
@@ -10,7 +11,12 @@ import LocationGateModal from './LocationGateModal';
 // layout/content, so it doesn't conflict with the shop home page's design
 // being locked. Checked once per mount against the existing 30-day
 // localStorage cache (LocationDropdown.js) — never polled.
+// Pages anyone must be able to read or use without a delivery address first:
+// the policies, help, and signing in (also back from Google).
+const NO_GATE = [/^\/policies(\/|$)/, /^\/help(\/|$)/, /^\/login$/, /^\/auth\//];
+
 const LocationGateProvider = ({ children }) => {
+  const pathname = usePathname() || '/';
   const [needsLocation, setNeedsLocation] = useState(false);
   const [checked, setChecked] = useState(false);
 
@@ -26,7 +32,7 @@ const LocationGateProvider = ({ children }) => {
   return (
     <>
       {children}
-      {needsLocation && (
+      {needsLocation && !NO_GATE.some((re) => re.test(pathname)) && (
         // The page underneath loaded its products before we knew where the
         // buyer is; reload so every list is filtered for the new location.
         <LocationGateModal onResolved={() => { setNeedsLocation(false); window.location.reload(); }} />

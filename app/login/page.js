@@ -4,7 +4,7 @@ import { Suspense, useState, useEffect } from 'react';
 import Link from 'next/link';
 import Logo from '../components/brand/Logo';
 import { useDispatch, useSelector } from 'react-redux';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import api from '../redux/services/apiService';
 import { loginStart, loginSuccess, loginFailure } from '../redux/features/authSlice';
 import { saveAuthToDB } from '../services/authDB';
@@ -37,6 +37,18 @@ async function saveAnonIdMap(anonId, userId) {
   });
 }
 
+// "Continue with Google": the ticket and where to go after, kept in this tab while Google asks.
+const GOOGLE_KEY = 'oy.google';
+
+const GoogleMark = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.27-4.74 3.27-8.1z" />
+    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23z" />
+    <path fill="#FBBC05" d="M5.84 14.1a6.6 6.6 0 0 1 0-4.2V7.06H2.18a11 11 0 0 0 0 9.88z" />
+    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15A10.6 10.6 0 0 0 12 1 11 11 0 0 0 2.18 7.06L5.84 9.9C6.71 7.3 9.14 5.38 12 5.38z" />
+  </svg>
+);
+
 function LoginForm() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [otp, setOtp] = useState('');
@@ -47,6 +59,10 @@ function LoginForm() {
   const [profile, setProfile] = useState({ name: '', email: '' });
   const [token, setToken] = useState('');
   const [devOtpHint, setDevOtpHint] = useState('');
+  const [googleOn, setGoogleOn] = useState(false);
+  // A Google account seen for the first time: linked to the number below once its code is right.
+  const [google, setGoogle] = useState(null);
+  const pathname = usePathname();
 
   const dispatch = useDispatch();
   const router = useRouter();
@@ -54,7 +70,8 @@ function LoginForm() {
   const { isAuthenticated } = useSelector((state) => state.auth);
 
   // Where to go after login — ?redirect=/some/path or home
-  const wanted = searchParams.get('redirect') || '/';
+  const backFromGoogle = pathname === '/auth/google';
+  const wanted = (backFromGoogle ? null : searchParams.get('redirect')) || '/';
   // Only paths on this site: never //host or https://… (open redirect).
   const redirectTo = wanted.startsWith('/') && !wanted.startsWith('//') && !wanted.startsWith('/\\') ? wanted : '/';
   const [resendIn, setResendIn] = useState(0);
@@ -70,7 +87,80 @@ function LoginForm() {
     }
   }, [isAuthenticated, router, redirectTo]);
 
-  const goAfterLogin = () => router.replace(redirectTo);
+  const goAfterLogin = (to = redirectTo) => router.replace(to);
+
+  useEffect(() => {
+    let here = true;
+    api
+      .get('/v1/shop/auth/google/config')
+      .then((r) => here && setGoogleOn(r.data?.data?.enabled === true))
+      .catch(() => {});
+    return () => {
+      here = false;
+    };
+  }, []);
+
+  const startGoogle = async () => {
+    setError('');
+    setLoading(true);
+    try {
+      const r = await api.post('/v1/shop/auth/google/start', { target: 'web' });
+      const { url, ticket } = r.data.data;
+      sessionStorage.setItem(GOOGLE_KEY, JSON.stringify({ ticket, redirectTo }));
+      window.location.assign(url);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Google sign-in isn’t available right now. Use your mobile number.');
+      setLoading(false);
+    }
+  };
+
+  // Back from Google on /auth/google?code=…: signed in, or asked for the number once.
+  useEffect(() => {
+    if (!backFromGoogle) return;
+    const code = searchParams.get('code');
+    let saved = {};
+    try {
+      saved = JSON.parse(sessionStorage.getItem(GOOGLE_KEY) || '{}');
+    } catch {
+      saved = {};
+    }
+    sessionStorage.removeItem(GOOGLE_KEY);
+    const after = typeof saved.redirectTo === 'string' && saved.redirectTo.startsWith('/') && !saved.redirectTo.startsWith('//') ? saved.redirectTo : '/';
+    if (!code || !saved.ticket) {
+      setError(searchParams.get('error') || 'Google sign-in didn’t complete. Please try again.');
+      window.history.replaceState(null, '', '/login');
+      return;
+    }
+    (async () => {
+      setLoading(true);
+      try {
+        const r = await api.post('/v1/shop/auth/google/finish', { code, ticket: saved.ticket });
+        const d = r.data.data;
+        if (d.token) {
+          await saveAuth(d.token, d.customer);
+          await saveAnonIdMap(getAnonymousId(), d.customer.phone);
+          try {
+            await cartService.mergeGuestCart(d.token);
+          } catch {
+            // Kept on this device; the next visit tries again (AuthProvider).
+          }
+          dispatch(loginSuccess(d.customer));
+          clearAnonymousId();
+          goAfterLogin(after);
+          return;
+        }
+        setGoogle({ link: d.link, email: d.email, name: d.name, after });
+        window.history.replaceState(null, '', '/login');
+      } catch (err) {
+        setError(err.response?.data?.message || 'Google sign-in didn’t work. Please try again.');
+        window.history.replaceState(null, '', '/login');
+      } finally {
+        setLoading(false);
+      }
+    })();
+    // Once, on the page Google sent back to.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Signed in (a returning buyer, or a new one who just gave their name): the
   // cart they filled as a guest joins their account cart before any page
@@ -85,7 +175,7 @@ function LoginForm() {
     }
     dispatch(loginSuccess(customer));
     clearAnonymousId();
-    goAfterLogin();
+    goAfterLogin(google?.after || redirectTo);
   };
 
   // ── OTP request ──────────────────────────────────────────────────────
@@ -125,11 +215,12 @@ function LoginForm() {
     dispatch(loginStart());
     try {
       const anonId = getAnonymousId();
-      const response = await api.post('/v1/shop/auth/verify-otp', { phone: phoneNumber, otp, anonId });
+      const response = await api.post('/v1/shop/auth/verify-otp', { phone: phoneNumber, otp, anonId, ...(google ? { google: google.link } : {}) });
       if (response.data.success) {
         const { token: tk, customer } = response.data.data;
         setToken(tk);
         if (!customer.name) {
+          setProfile((p) => ({ name: p.name || google?.name || '', email: p.email || google?.email || '' }));
           setShowProfileForm(true);
         } else {
           await finishSignIn(tk, customer, anonId);
@@ -181,8 +272,14 @@ function LoginForm() {
         <div className="card px-6 py-7">
           {!showProfileForm ? (
             <>
-              <h1 className="mb-1 text-lg font-semibold text-gray-900">{showOtpInput ? 'Enter the code' : 'Sign in or create account'}</h1>
-              <p className="text-sm text-gray-600 mb-5">{showOtpInput ? 'We sent a 6-digit code by SMS.' : 'One number for shopping, orders and returns. New here? We create your account.'}</p>
+              <h1 className="mb-1 text-lg font-semibold text-gray-900">{showOtpInput ? 'Enter the code' : google ? 'Add your mobile number' : 'Sign in or create account'}</h1>
+              <p className="text-sm text-gray-600 mb-5">
+                {showOtpInput
+                  ? 'We sent a 6-digit code to your phone by WhatsApp or SMS.'
+                  : google
+                    ? `Signed in with Google as ${google.email}. Add your number once: deliveries and order updates need it.`
+                    : 'One number for shopping, orders and returns. New here? We create your account.'}
+              </p>
 
               {error && (
                 <div role="alert" className="bg-red-50 border border-red-200 text-red-700 text-sm px-3 py-2 rounded-lg mb-4">
@@ -216,6 +313,21 @@ function LoginForm() {
                   >
                     {loading ? 'Sending OTP…' : 'Continue'}
                   </button>
+                  {googleOn && !google ? (
+                    <>
+                      <div className="flex items-center gap-3 text-xs text-gray-500" aria-hidden="true">
+                        <span className="h-px flex-1 bg-gray-200" />or<span className="h-px flex-1 bg-gray-200" />
+                      </div>
+                      <button type="button" onClick={startGoogle} disabled={loading} className="btn-plain w-full py-3 text-sm">
+                        <GoogleMark /> Continue with Google
+                      </button>
+                    </>
+                  ) : null}
+                  {google ? (
+                    <button type="button" onClick={() => setGoogle(null)} className="text-sm font-medium text-brand hover:underline">
+                      Use another way
+                    </button>
+                  ) : null}
                   <p className="text-xs text-center text-gray-600">
                     By continuing you agree to our{' '}
                     <Link href="/policies/terms" className="font-medium text-brand hover:underline">Terms of use</Link>

@@ -7,7 +7,7 @@ import { FiCheckCircle } from 'react-icons/fi';
 import SponsoredSpace from '../components/ads/SponsoredSpace';
 import { orderApi } from '../redux/services/apiService';
 import { loginUrl } from '../services/session';
-import { ORDER_STEPS, DeliveryBadge, STOPPED_HELP, isStopped, statusLabel, statusTone, stepIndex } from '../shared/orderStatus';
+import { ORDER_STEPS, DeliveryBadge, stoppedHelp, isStopped, statusLabel, statusTone, stepIndex } from '../shared/orderStatus';
 
 export default function OrderSuccess() {
   const router = useRouter();
@@ -142,7 +142,7 @@ export default function OrderSuccess() {
                   <span className={`inline-block text-sm font-semibold px-3 py-1 rounded-full ${statusTone(order.status)}`}>
                     {statusLabel(order.status)}
                   </span>
-                  {STOPPED_HELP[order.status] && <p className="text-sm text-gray-500 mt-2">{STOPPED_HELP[order.status]}</p>}
+                  {stoppedHelp(order) && <p className="text-sm text-gray-500 mt-2">{stoppedHelp(order)}</p>}
                 </div>
               ) : (
                 <div className="flex items-start justify-between relative">

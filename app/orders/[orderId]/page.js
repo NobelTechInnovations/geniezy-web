@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FiChevronLeft, FiPackage, FiMapPin, FiCreditCard, FiHelpCircle, FiRotateCcw, FiXCircle, FiMessageSquare } from "react-icons/fi";
 import { orderApi } from "@/app/redux/services/apiService";
-import { ORDER_STEPS, DELIVERY_TYPE, DeliveryBadge, PAYMENT_METHOD, STOPPED_HELP, isStopped, rupees, statusLabel, statusTone, stepIndex, shortDate, dateTime } from "@/app/shared/orderStatus";
+import { ORDER_STEPS, DELIVERY_TYPE, DeliveryBadge, PAYMENT_METHOD, stoppedHelp, isStopped, rupees, statusLabel, statusTone, stepIndex, shortDate, dateTime } from "@/app/shared/orderStatus";
 import { TrackingPanel, CancellationPanel, ReturnPanel, RefundPanels } from "@/app/components/orders/OrderPanels";
 import CancelOrderDialog from "@/app/components/orders/CancelOrderDialog";
 import ReturnRequestDialog from "@/app/components/orders/ReturnRequestDialog";
@@ -152,7 +152,7 @@ export default function OrderDetailPage({ params }) {
                 <span className={`inline-block text-sm font-semibold px-3 py-1 rounded-full ${statusTone(order.status)}`}>
                   {statusLabel(order.status)}
                 </span>
-                {STOPPED_HELP[order.status] && <p className="text-sm text-gray-500 mt-2">{STOPPED_HELP[order.status]}</p>}
+                {stoppedHelp(order) && <p className="text-sm text-gray-500 mt-2">{stoppedHelp(order)}</p>}
               </div>
             ) : (
               <ol className="flex items-center" aria-label="Order progress">

@@ -115,9 +115,20 @@ export const refundMethodText = (method) => {
   return method;
 };
 
+/** True when the buyer already paid this order online. */
+export const paidOnline = (order) => order?.payment?.method !== 'cod' && ['paid', 'success', 'completed', 'received'].includes(order?.payment?.status);
+
+/** What a stopped order means for the buyer, with what happens to their money. */
+export function stoppedHelp(order) {
+  const text = STOPPED_HELP[order?.status];
+  if (!text) return null;
+  if (!['rejected', 'cancelled'].includes(order.status)) return text;
+  return `${text} ${paidOnline(order) ? 'Your online payment is refunded to the way you paid.' : 'Nothing was charged.'}`;
+}
+
 /** What a stopped order means for the buyer. */
 export const STOPPED_HELP = {
-  rejected: 'The seller couldn’t take this order, so it won’t be delivered. Nothing was charged.',
+  rejected: 'The seller couldn’t take this order, so it won’t be delivered.',
   cancelled: 'This order was cancelled and won’t be delivered.',
   failed: 'We couldn’t deliver this order.',
   rto_return: 'The delivery couldn’t be completed and the items went back to the seller.',
