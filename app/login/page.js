@@ -193,7 +193,7 @@ function LoginForm() {
       if (response.data.success) {
         setShowOtpInput(true);
         setResendIn(30);
-        setDevOtpHint(response.data.data?.otp || '');
+        setDevOtpHint(process.env.NODE_ENV === 'production' ? '' : response.data.data?.otp || ''); // local test servers only
       } else {
         setError(response.data.message || 'Failed to send OTP');
         dispatch(loginFailure(response.data.message));
