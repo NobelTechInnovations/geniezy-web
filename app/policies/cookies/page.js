@@ -12,6 +12,7 @@ const ESSENTIAL = [
   ['Cart (browser database)', 'Remembers what is in your cart', 'Until you empty the cart or clear site data'],
   ['Delivery location (local storage)', 'Shows what can be delivered to you and how fast', 'Until you change it'],
   ['Your cookie choice (local storage)', 'Remembers the choice you made in the cookie banner', 'Until you change it'],
+  ['Affiliate link (local storage)', 'If you came from someone’s affiliate link: their code and when you opened it, so they can earn from your order', '90 days, or until you open another affiliate link'],
   ['Sponsored product in the header (session storage)', 'Keeps the same sponsored product in the header while you move between pages', '15 minutes, or until you close the tab'],
   ['Tab ID (session storage)', 'Counts each sponsored-product click once, so sellers are not charged twice', 'Deleted when you close the tab'],
 ];
@@ -51,7 +52,7 @@ function StorageTable({ caption, rows }) {
 export default function CookiePolicyPage() {
   return (
     <PolicyPage
-      updated="15 December 2026"
+      updated="20 December 2026"
       title="Cookie policy"
       intro="Cookies are small files a website stores in your browser. Oykloom also uses your browser’s local storage, session storage and database, which work the same way. This page lists all of them."
     >

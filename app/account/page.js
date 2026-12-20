@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
-import { FiPackage, FiRotateCcw, FiHeart, FiShoppingBag, FiHelpCircle, FiFileText, FiTruck, FiLogOut, FiChevronRight, FiUser, FiMessageSquare } from "react-icons/fi";
+import { FiPackage, FiRotateCcw, FiHeart, FiShoppingBag, FiHelpCircle, FiFileText, FiTruck, FiLogOut, FiChevronRight, FiUser, FiMessageSquare, FiGift } from "react-icons/fi";
 import { logout } from "@/app/redux/features/authSlice";
 import { clearAuthDB } from "@/app/services/authDB";
 import { clearCart } from "@/app/services/indexedDB";
@@ -24,6 +24,7 @@ const GROUPS = [
     links: [
       { href: "/wishlist", icon: FiHeart, label: "Wishlist", sub: "Products you saved" },
       { href: "/cart", icon: FiShoppingBag, label: "Cart", sub: "Ready to check out" },
+      { href: "/gift-card", icon: FiGift, label: "Gift cards & Oykloom balance", sub: "Buy, send or add a code" },
     ],
   },
   {

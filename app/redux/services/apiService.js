@@ -19,6 +19,7 @@ const API_CONFIG = {
       site: 'v1/shop/gz/site',
       reviews: 'v1/shop/gz/reviews',
       complaints: 'v1/shop/complaints',
+      account: 'v1/shop/account',
     }
   }
 };
@@ -396,6 +397,24 @@ export const siteApi = {
     const { data } = await api.get(getVersionedEndpoint(version, 'site', ''));
     return data?.data || null;
   },
+  /** Someone opened an affiliate's link (shared/referral.js). Best effort. */
+  affiliateClick: (code, version = 'v1') => api.post(getVersionedEndpoint(version, 'site', 'affiliate-click'), { code }).catch(() => {}),
+};
+
+/** The signed-in buyer's own money: Oykloom balance, gift cards, and checkout's offers. */
+export const accountApi = {
+  /** { gift, earned, total, entries } */
+  wallet: async () => (await api.get(getVersionedEndpoint('v1', 'account', 'wallet'))).data?.data,
+  /** { bought, received, limits: { min, max, validity_days }, designs, payu } */
+  giftCards: async () => (await api.get(getVersionedEndpoint('v1', 'account', 'gift-cards'))).data?.data,
+  /** One card the buyer bought, after PayU. */
+  giftCard: async (id) => (await api.get(getVersionedEndpoint('v1', 'account', `gift-cards/${encodeURIComponent(id)}`))).data?.data,
+  /** { amount, to: 'phone'|'self', phone, name, from_name, message, design } → the PayU form */
+  buyGiftCard: async (body) => (await api.post(getVersionedEndpoint('v1', 'account', 'gift-cards'), body)).data?.data,
+  /** → { added, wallet } */
+  redeemGiftCard: async (code) => (await api.post(getVersionedEndpoint('v1', 'account', 'gift-cards/redeem'), { code })).data?.data,
+  /** Oykloom's offers and balance for the cart: { address_id, offer_code, use_balance } (checkout/bill.js reads the answer). */
+  checkoutExtras: async (body) => (await api.post(getVersionedEndpoint('v1', 'account', 'checkout-extras'), body)).data?.data,
 };
 
 export const adApi = {

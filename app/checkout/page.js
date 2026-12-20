@@ -9,8 +9,11 @@ import { OrderService } from "../services/cart/orderPlaceService";
 import AddressForm from "./AddressForm";
 import Link from "next/link";
 import Dialog from "../components/ui/Dialog";
-import api from "../redux/services/apiService";
+import api, { accountApi } from "../redux/services/apiService";
 import { getLocationFromLocalStorage } from "../services/deliveryLocation";
+import { deviceStorage, savedRef } from "../shared/referral";
+import { billOf, orderBody } from "./bill";
+import CheckoutOffers from "./CheckoutOffers";
 
 const PAYMENT_PROBLEM = {
   failed: 'Your payment didn’t go through. Nothing was charged for this order, and your cart is still here — try again.',
@@ -48,6 +51,7 @@ export default function CheckoutPage() {
   // standard by weight), so the fees are fetched again for the chosen address.
   const [quote, setQuote] = useState(null);
   const [quoting, setQuoting] = useState(false);
+  const [tries, setTries] = useState(0); // counts up to work the bill out again
   const addressId = selectedAddress?._id || null;
   useEffect(() => {
     if (!addressId) { setQuote(null); return undefined; }
@@ -59,7 +63,30 @@ export default function CheckoutPage() {
       .catch(() => { if (alive) setQuote(null); })
       .finally(() => { if (alive) setQuoting(false); });
     return () => { alive = false; };
-  }, [addressId]);
+  }, [addressId, tries]);
+
+  // Oykloom's offers and the buyer's Oykloom balance for this cart, worked out
+  // by the server (it does so again when the order is placed).
+  const [extras, setExtras] = useState(null);
+  const [checking, setChecking] = useState(false);
+  const [extrasFailed, setExtrasFailed] = useState(false);
+  const [code, setCode] = useState(''); // the offer code asked for; '' = the best automatic offer
+  const [useBalance, setUseBalance] = useState(true); // pays first when there is some
+  useEffect(() => {
+    if (!addressId) { setExtras(null); return undefined; }
+    let alive = true;
+    setChecking(true);
+    accountApi.checkoutExtras({ address_id: addressId, offer_code: code || undefined, use_balance: useBalance })
+      .then((r) => { if (alive) { setExtras(r && !r.empty ? r : null); setExtrasFailed(false); } })
+      .catch((err) => {
+        if (!alive) return;
+        setExtras(null);
+        // 404: a server from before offers and balance; the plain bill is right there.
+        setExtrasFailed(err.response?.status !== 404);
+      })
+      .finally(() => { if (alive) setChecking(false); });
+    return () => { alive = false; };
+  }, [addressId, code, useBalance, tries]);
 
   // Normalize checkout data shape to support both older and newer payloads
   const normalized = useMemo(() => {
@@ -70,6 +97,26 @@ export default function CheckoutPage() {
                   Array.isArray(data.cartItems) ? data.cartItems : [];
     return { cart, items };
   }, [checkoutData]);
+
+  const items = normalized.items || [];
+  const cart = { ...(normalized.cart || {}), ...(quote || {}) };
+  const deliveryLines = Array.isArray(cart.delivery_quote) ? cart.delivery_quote : [];
+  const itemCount = cart.total_items ?? cart.totalItems ?? items.length;
+  const bill = billOf({ cart, extras, codMax: methods.cod_max });
+  const { subtotal, platformFee, handlingFee, deliveryFee, discount, toPay, nothingToPay, codTooBig } = bill;
+  const balance = Number(extras?.balance?.total) || 0;
+  const showOffers = (extras?.offers?.length || 0) > 0;
+
+  // Above the cash limit the buyer pays online. Without online payment the choice stays; the server explains.
+  useEffect(() => {
+    if (codTooBig && payMethod === 'cod' && methods.payu) setPayMethod('payu');
+  }, [codTooBig, payMethod, methods.payu]);
+
+  // Not while the amounts are still being worked out: the buyer agrees to the bill on the screen.
+  const working = quoting || checking;
+  const ready = !placingOrder && !working && selectedAddress && !addingAddress && items.length > 0;
+  const online = payMethod === 'payu' && !nothingToPay;
+  const buttonText = online ? `Pay ${formatIndianPrice(toPay)}` : 'Place order';
 
   const handleAddressSaved = (saved) => {
     const list = saved.isDefault ? addresses.map((a) => ({ ...a, isDefault: false })) : addresses;
@@ -87,8 +134,9 @@ export default function CheckoutPage() {
     }
     setPlacingOrder(true);
     try {
-      const placed = await OrderService.orderPlace({ address: selectedAddress, payment_method: payMethod });
-      if (payMethod === 'payu') {
+      const body = orderBody({ address: selectedAddress, bill, method: payMethod, code, ref: savedRef(deviceStorage()) });
+      const placed = await OrderService.orderPlace(body);
+      if (body.payment_method === 'payu' && placed?.data?.payment_required !== false) {
         // The orders wait for payment; sellers get them once PayU confirms it.
         const pay = await OrderService.payuStart(placed?.data?.order_group_id);
         OrderService.goToGateway(pay);
@@ -99,19 +147,10 @@ export default function CheckoutPage() {
     } catch (err) {
       setError(err.message || 'We couldn’t place your order. Please try again.');
       setPlacingOrder(false);
+      setTries((n) => n + 1); // the bill may be what changed
     }
   };
 
-  const items = normalized.items || [];
-  const cart = { ...(normalized.cart || {}), ...(quote || {}) };
-  const deliveryLines = Array.isArray(cart.delivery_quote) ? cart.delivery_quote : [];
-  const subtotal = Number(cart.cart_subtotal ?? cart.subtotal ?? 0);
-  const platformFee = Number(cart.platform_fee_amount || 0);
-  const handlingFee = Number(cart.handling_fee_amount || 0);
-  const deliveryFee = Number(cart.delivery_fee_amount || 0);
-  const discount = Number(cart.cart_discount || 0);
-  const total = Number(cart.cart_final_amount ?? subtotal) + platformFee + handlingFee + deliveryFee;
-  const itemCount = cart.total_items ?? cart.totalItems ?? items.length;
 
   return (
     <>
@@ -191,32 +230,63 @@ export default function CheckoutPage() {
           </Dialog>
         )}
 
-        {/* 2. Payment */}
+        {/* 2. Oykloom's offers */}
+        {showOffers && (
+          <section className="card mb-4 px-5 py-4">
+            <h2 className="mb-3 text-base font-semibold text-gray-900">2. Offers</h2>
+            <CheckoutOffers extras={extras} code={code} onCode={setCode} busy={checking} />
+          </section>
+        )}
+
+        {/* 3. Payment: the Oykloom balance first, then the rest */}
         <section className="card mb-4 px-5 py-4">
-          <h2 className="mb-3 text-base font-semibold text-gray-900">2. Payment</h2>
+          <h2 className="mb-3 text-base font-semibold text-gray-900">{showOffers ? 3 : 2}. Payment</h2>
           <div className="space-y-2">
-            {methods.payu && (
-              <label className={`flex items-start gap-3 p-3 border rounded-xl cursor-pointer ${payMethod === 'payu' ? 'border-brand bg-brand-faint' : 'border-gray-200'}`}>
-                <input type="radio" name="paymentMethod" value="payu" checked={payMethod === 'payu'} onChange={() => setPayMethod('payu')} className="radio-premium mt-0.5" />
+            {balance > 0 && (
+              <label className={`flex items-start gap-3 p-3 border rounded-xl cursor-pointer ${useBalance ? 'border-brand bg-brand-faint' : 'border-gray-200'}`}>
+                <input type="checkbox" checked={useBalance} disabled={placingOrder} onChange={(e) => setUseBalance(e.target.checked)} className="check-premium mt-0.5" />
                 <span>
-                  <span className="block text-sm font-semibold">Pay online{methods.payu_test_mode ? ' (test mode)' : ''}</span>
-                  <span className="block text-xs text-gray-600">UPI, cards or net banking on PayU&apos;s secure page. Shops get your order once the payment is confirmed.</span>
+                  <span className="block text-sm font-semibold">Use your Oykloom balance</span>
+                  <span className="block text-xs text-gray-600">
+                    {bill.fromBalance > 0 ? `${formatIndianPrice(bill.fromBalance)} of ${formatIndianPrice(balance)} pays first.` : `You have ${formatIndianPrice(balance)}.`}
+                  </span>
                 </span>
               </label>
             )}
-            <label className={`flex items-start gap-3 p-3 border rounded-xl cursor-pointer ${payMethod === 'cod' ? 'border-brand bg-brand-faint' : 'border-gray-200'}`}>
-              <input type="radio" name="paymentMethod" value="cod" checked={payMethod === 'cod'} onChange={() => setPayMethod('cod')} className="radio-premium mt-0.5" />
-              <span>
-                <span className="block text-sm font-semibold">Cash on delivery</span>
-                <span className="block text-xs text-gray-600">Pay {formatIndianPrice(total)} when your order arrives.</span>
-              </span>
-            </label>
+            {nothingToPay ? (
+              <p className="text-sm text-brand">{bill.covered ? 'Your balance pays for all of it. Nothing more to pay.' : 'Nothing to pay for this order.'}</p>
+            ) : (
+              <>
+                {methods.payu && (
+                  <label className={`flex items-start gap-3 p-3 border rounded-xl cursor-pointer ${payMethod === 'payu' ? 'border-brand bg-brand-faint' : 'border-gray-200'}`}>
+                    <input type="radio" name="paymentMethod" value="payu" checked={payMethod === 'payu'} onChange={() => setPayMethod('payu')} className="radio-premium mt-0.5" />
+                    <span>
+                      <span className="block text-sm font-semibold">Pay online{methods.payu_test_mode ? ' (test mode)' : ''}</span>
+                      <span className="block text-xs text-gray-600">UPI, cards or net banking on PayU&apos;s secure page. Shops get your order once the payment is confirmed.</span>
+                    </span>
+                  </label>
+                )}
+                {methods.cod !== false && (
+                  <label className={`flex items-start gap-3 p-3 border rounded-xl ${codTooBig ? 'border-gray-200 bg-gray-50' : payMethod === 'cod' ? 'cursor-pointer border-brand bg-brand-faint' : 'cursor-pointer border-gray-200'}`}>
+                    <input type="radio" name="paymentMethod" value="cod" checked={payMethod === 'cod'} disabled={codTooBig && methods.payu} onChange={() => setPayMethod('cod')} className="radio-premium mt-0.5" />
+                    <span>
+                      <span className="block text-sm font-semibold">Cash on delivery</span>
+                      <span className="block text-xs text-gray-600">
+                        {codTooBig
+                          ? `For orders up to ${formatIndianPrice(bill.codMax)}.${methods.payu ? ' Please pay online.' : ''}`
+                          : `Pay ${formatIndianPrice(toPay)} when your order arrives.`}
+                      </span>
+                    </span>
+                  </label>
+                )}
+              </>
+            )}
           </div>
         </section>
 
-        {/* 3. Items */}
+        {/* 4. Items */}
         <section className="card mb-4 px-5 py-4">
-          <h2 className="mb-1 text-base font-semibold text-gray-900">3. Review items</h2>
+          <h2 className="mb-1 text-base font-semibold text-gray-900">{showOffers ? 4 : 3}. Review items</h2>
           <p className="mb-4 text-xs text-gray-600">
             Items from shops that deliver to your address arrive the same day; the rest come by standard delivery.
             Your order confirmation shows which is which.
@@ -257,16 +327,14 @@ export default function CheckoutPage() {
           type="button"
           className="btn min-h-12 w-full py-2 text-base"
           onClick={handlePlaceOrder}
-          disabled={placingOrder || !selectedAddress || addingAddress || items.length === 0}
+          disabled={!ready}
         >
           {placingOrder ? (
             <>
               <div className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin mr-2" />
-              {payMethod === 'payu' ? 'Opening PayU…' : 'Placing order…'}
+              {online ? 'Opening PayU…' : 'Placing order…'}
             </>
-          ) : (
-            payMethod === 'payu' ? `Pay ${formatIndianPrice(total)}` : 'Place order'
-          )}
+          ) : buttonText}
         </button>
         {!selectedAddress && <p className="text-xs text-gray-500 mt-2 text-center">Add a delivery address to continue.</p>}
         <p className="text-xs text-gray-600 mt-3 leading-relaxed">
@@ -311,27 +379,45 @@ export default function CheckoutPage() {
               <span>{formatIndianPrice(handlingFee)}</span>
             </div>
           )}
-          <div className="flex justify-between font-semibold text-gray-900 pt-2 mt-2 border-t border-gray-200">
-            <span>Order total</span>
-            <span>{formatIndianPrice(total)}</span>
+          {bill.offerOff > 0 && (
+            <div className="flex justify-between gap-3 text-brand">
+              <span>Oykloom offer{bill.offer.typed ? ` (${bill.offer.code})` : ''}</span>
+              <span className="shrink-0">−{formatIndianPrice(bill.offerOff)}</span>
+            </div>
+          )}
+          {bill.fromBalance > 0 && (
+            <div className="flex justify-between gap-3 text-brand">
+              <span>From your Oykloom balance</span>
+              <span className="shrink-0">−{formatIndianPrice(bill.fromBalance)}</span>
+            </div>
+          )}
+          <div className="flex justify-between font-semibold text-gray-900 pt-2 mt-2 border-t border-gray-200" aria-live="polite">
+            <span>To pay</span>
+            <span>{working ? '…' : formatIndianPrice(toPay)}</span>
           </div>
         </div>
+        {extrasFailed && (
+          <p className="mt-3 flex flex-wrap items-center justify-between gap-x-3 text-xs text-gray-700">
+            Couldn’t check offers and your balance.
+            <button type="button" onClick={() => setTries((n) => n + 1)} disabled={checking} className="min-h-11 font-semibold text-brand hover:underline">Try again</button>
+          </p>
+        )}
       </aside>
 
       {/* Phones: total and the place-order button stay in reach */}
       <div className="h-20 w-full lg:hidden" aria-hidden="true" />
       <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-200 px-4 py-3 flex items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] text-gray-500">Order total</p>
-          <p className="text-base font-semibold text-gray-900">{formatIndianPrice(total)}</p>
+          <p className="text-[11px] text-gray-500">To pay</p>
+          <p className="text-base font-semibold text-gray-900">{working ? '…' : formatIndianPrice(toPay)}</p>
         </div>
         <button
           type="button"
           onClick={handlePlaceOrder}
-          disabled={placingOrder || !selectedAddress || addingAddress || items.length === 0}
+          disabled={!ready}
           className="btn min-h-11 shrink-0 px-6 text-sm"
         >
-          {placingOrder ? 'Please wait…' : payMethod === 'payu' ? `Pay ${formatIndianPrice(total)}` : 'Place order'}
+          {placingOrder ? 'Please wait…' : buttonText}
         </button>
       </div>
     </>

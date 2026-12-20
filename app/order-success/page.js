@@ -7,7 +7,10 @@ import { FiCheckCircle } from 'react-icons/fi';
 import SponsoredSpace from '../components/ads/SponsoredSpace';
 import { orderApi } from '../redux/services/apiService';
 import { loginUrl } from '../services/session';
+import { placedMoney } from '../shared/payment';
 import { ORDER_STEPS, DeliveryBadge, stoppedHelp, isStopped, statusLabel, statusTone, stepIndex } from '../shared/orderStatus';
+
+const TONE = { good: 'text-brand', wait: 'text-amber-800', plain: 'text-gray-600' };
 
 export default function OrderSuccess() {
   const router = useRouter();
@@ -75,6 +78,7 @@ export default function OrderSuccess() {
 
   const totalAmount = orders.reduce((sum, o) => sum + Number(o.final_amount || 0), 0);
   const delivery = orders[0].orderCustomer;
+  const money = placedMoney(orders);
 
   return (
     <main className="bg-canvas min-h-screen">
@@ -99,15 +103,7 @@ export default function OrderSuccess() {
           <p className="mb-1 mt-3 text-lg font-semibold text-gray-900">
             Total ₹{totalAmount.toLocaleString('en-IN')}
           </p>
-          {orders.every((o) => o.payment?.status === 'paid') && (
-            <p className="text-[13px] text-brand mb-2">Payment received. Your order has gone to the shop.</p>
-          )}
-          {orders.some((o) => o.payment?.status === 'awaiting_payment') && (
-            <p className="text-[13px] text-amber-800 mb-2">Waiting for the bank to confirm your payment. We send the order to the shop as soon as it does.</p>
-          )}
-          {orders.every((o) => (o.payment?.method || 'cod') === 'cod') && (
-            <p className="text-[13px] text-gray-600 mb-2">Cash on delivery: pay when your order arrives.</p>
-          )}
+          {money && <p className={`mb-2 text-[13px] ${TONE[money.tone]}`}>{money.text}</p>}
           {orders.length > 1 && (
             <p className="text-[13px] text-gray-600 mb-2">
               Split into {orders.length} shipments: each seller packs and sends their items separately.

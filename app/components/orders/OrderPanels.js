@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { FiCopy, FiCheck, FiTruck, FiRotateCcw, FiXCircle, FiExternalLink } from 'react-icons/fi';
 import { CANCELLED_BY, REFUND_REASON, RETURN_STEPS, dateTime, refundMethodText, returnStage, rupees, shortDate } from '@/app/shared/orderStatus';
+import { refundTo } from '@/app/shared/payment';
 
 const card = 'card p-5';
 
@@ -114,7 +115,7 @@ export function ReturnPanel({ order }) {
         </div>
         <div>
           <dt className="text-gray-500">Refund</dt>
-          <dd className="text-gray-900">{rupees(r.amount)} to {refundMethodText(r.refund_method)}</dd>
+          <dd className="text-gray-900">{rupees(r.amount)} to {refundTo(order, r.refund_method)}</dd>
         </div>
         <div>
           <dt className="text-gray-500">Requested</dt>

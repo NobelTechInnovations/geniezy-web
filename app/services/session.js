@@ -27,7 +27,7 @@ export const tokenLive = (token) => {
 export const currentToken = () => (typeof window !== 'undefined' ? localStorage.getItem(TOKEN_KEY) : null);
 
 /** Pages that need a signed-in buyer: an ended sign-in goes to sign-in and back. */
-const PRIVATE = ['/checkout', '/account', '/orders', '/returns', '/order-success'];
+const PRIVATE = ['/checkout', '/account', '/orders', '/returns', '/order-success', '/gift-card'];
 export const isPrivatePath = (path) => PRIVATE.some((p) => path === p || path.startsWith(`${p}/`));
 
 /** Sign-in, then back to `path` (only paths on this site). */

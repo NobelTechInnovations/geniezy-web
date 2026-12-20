@@ -6,6 +6,7 @@ import Header from "./components/layout/Header";
 import Footer from "./components/layout/Footer";
 import MobileBottomNav from "./components/layout/MobileBottomNav";
 import NavigationProgress from "./components/common/NavigationProgress";
+import AffiliateLink from "./components/common/AffiliateLink";
 import CookieBanner from "./components/legal/CookieBanner";
 import SponsoredSpace from "./components/ads/SponsoredSpace";
 
@@ -38,6 +39,7 @@ export default function LayoutWrapper({ children }) {
       )}
       {!hasCustomLayout && <Footer />}
       {!hasCustomLayout && <MobileBottomNav />}
+      <AffiliateLink />
       {/* Shown on every page, sign-in and checkout too, until the visitor chooses. */}
       <CookieBanner aboveBottomNav={!hasCustomLayout} />
     </div>

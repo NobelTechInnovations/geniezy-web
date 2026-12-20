@@ -1,6 +1,10 @@
 // What buyers see for an order's status. The statuses themselves are the
 // shared lifecycle in packages/events (ORDER_STATUS_RANK); several internal
 // steps (seller confirmation, driver pickup…) map onto one buyer-facing step.
+// How it is paid and where its money goes back: ./payment.js.
+import { isStopped, refundMethodText, rupees, stoppedMoney } from './payment';
+
+export { isStopped, refundMethodText, rupees };
 
 export const ORDER_STEPS = [
   { key: 'placed', label: 'Order placed' },
@@ -57,9 +61,6 @@ const STATUS = {
   rto_return: ['Returned to seller', 'bg-red-50 text-red-700'],
 };
 
-/** Orders that stopped before delivery: no progress bar, just the reason. */
-export const isStopped = (status) => ['rejected', 'cancelled', 'failed', 'rto_return', 'payment_failed'].includes(status);
-
 /** Index into ORDER_STEPS of the step the order has reached (-1 if it stopped). */
 export const stepIndex = (status) => (isStopped(status) ? -1 : STEP_OF[status || 'pending'] ?? 0);
 
@@ -108,22 +109,12 @@ export function returnStage(order) {
 
 export const RETURN_STEPS = ['Requested', 'Approved', 'Item picked up', 'Refund started', 'Refunded'];
 
-/** "UPI name@bank" or "original payment method" */
-export const refundMethodText = (method) => {
-  if (!method || method === 'original') return 'your original payment method';
-  if (String(method).startsWith('upi:')) return `UPI ${String(method).slice(4)}`;
-  return method;
-};
-
-/** True when the buyer already paid this order online. */
-export const paidOnline = (order) => order?.payment?.method !== 'cod' && ['paid', 'success', 'completed', 'received'].includes(order?.payment?.status);
-
 /** What a stopped order means for the buyer, with what happens to their money. */
 export function stoppedHelp(order) {
   const text = STOPPED_HELP[order?.status];
   if (!text) return null;
   if (!['rejected', 'cancelled'].includes(order.status)) return text;
-  return `${text} ${paidOnline(order) ? 'Your online payment is refunded to the way you paid.' : 'Nothing was charged.'}`;
+  return `${text} ${stoppedMoney(order)}`;
 }
 
 /** What a stopped order means for the buyer. */
@@ -145,8 +136,3 @@ export function DeliveryBadge({ type, className = '' }) {
   if (!d) return null;
   return <span className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full ${d.tone} ${className}`}>{d.label}</span>;
 }
-
-export const PAYMENT_METHOD = { cod: 'Cash on delivery', payu: 'Paid online (PayU)', phonepe: 'PhonePe', online: 'Online payment' };
-
-/** "₹1,234" */
-export const rupees = (n) => `₹${Number(n || 0).toLocaleString('en-IN')}`;

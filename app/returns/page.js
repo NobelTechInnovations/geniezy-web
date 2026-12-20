@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { FiChevronLeft, FiChevronRight, FiPackage, FiRotateCcw } from "react-icons/fi";
 import { orderApi } from "../redux/services/apiService";
 import { REFUND_REASON, RETURN_STEPS, mainRefund, refundMethodText, returnStage, rupees, shortDate } from "../shared/orderStatus";
+import { refundTo } from "../shared/payment";
 import usePageTitle from "../hooks/usePageTitle";
 
 /** The buyer's returns and refunds (cancellation refunds included), newest first. */
@@ -103,7 +104,7 @@ export default function ReturnsPage() {
                               ? `${rupees(refund.amount)} on its way to ${refundMethodText(refund.method)}${refund.expected_by ? `, by ${shortDate(refund.expected_by)}` : ""}.`
                               : stage?.key === "rejected"
                                 ? `The seller did not accept this return${r?.note ? `: ${r.note}` : "."}`
-                                : r ? `Refund of ${rupees(r.amount)} to ${refundMethodText(r.refund_method)} once the item is back with the seller.` : ""}
+                                : r ? `Refund of ${rupees(r.amount)} to ${refundTo(o, r.refund_method)} once the item is back with the seller.` : ""}
                         </p>
                       </div>
                       <FiChevronRight className="mt-1 shrink-0 text-gray-400" aria-hidden="true" />

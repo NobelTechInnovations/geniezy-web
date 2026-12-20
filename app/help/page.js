@@ -67,7 +67,9 @@ const SECTIONS = [
         a: (
           <p>
             Pay online with UPI, cards or net banking on PayU’s secure page when checkout offers it, or choose cash on
-            delivery and pay when your order arrives.
+            delivery and pay when your order arrives. Your Oykloom balance, from{' '}
+            <Link href="/gift-card" className="text-brand underline">gift cards</Link> or refunds, pays first unless you
+            switch it off at checkout.
           </p>
         ),
       },

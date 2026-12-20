@@ -5,6 +5,7 @@ import { FiPackage } from 'react-icons/fi';
 import Dialog from '../ui/Dialog';
 import { orderApi } from '@/app/redux/services/apiService';
 import { rupees, shortDate } from '@/app/shared/orderStatus';
+import { balancePaid, refundTo } from '@/app/shared/payment';
 
 // Used until the reasons load from /v1/shop/orders/options (same keys).
 export const DEFAULT_RETURN_REASONS = {
@@ -171,7 +172,11 @@ export default function ReturnRequestDialog({ order, options, onClose, onDone })
           <legend className="mb-2 text-sm font-semibold text-gray-900">3. Your refund</legend>
           {needsUpi ? (
             <>
-              <label htmlFor="return-upi" className="block text-sm text-gray-700">You paid in cash, so we refund to your UPI ID</label>
+              <label htmlFor="return-upi" className="block text-sm text-gray-700">
+                {balancePaid(order) > 0
+                  ? `Up to ${rupees(balancePaid(order))} goes back to your Oykloom balance. You paid the rest in cash, so we refund that to your UPI ID`
+                  : 'You paid in cash, so we refund to your UPI ID'}
+              </label>
               <input
                 id="return-upi"
                 type="text"
@@ -188,7 +193,7 @@ export default function ReturnRequestDialog({ order, options, onClose, onDone })
               {errors.upi && <p id="return-upi-error" role="alert" className="mt-1 text-sm text-red-600">{errors.upi}</p>}
             </>
           ) : (
-            <p className="text-sm text-gray-700">The refund goes back to your original payment method.</p>
+            <p className="text-sm text-gray-700">The refund goes back to {refundTo(order)}.</p>
           )}
           <p className="mt-3 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">
             {refund > 0 ? <>Refund of <strong>{rupees(Math.round(refund * 100) / 100)}</strong>. </> : null}

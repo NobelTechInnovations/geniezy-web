@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FiChevronLeft, FiPackage, FiMapPin, FiCreditCard, FiHelpCircle, FiRotateCcw, FiXCircle, FiMessageSquare } from "react-icons/fi";
 import { orderApi } from "@/app/redux/services/apiService";
-import { ORDER_STEPS, DELIVERY_TYPE, DeliveryBadge, PAYMENT_METHOD, stoppedHelp, isStopped, rupees, statusLabel, statusTone, stepIndex, shortDate, dateTime } from "@/app/shared/orderStatus";
+import { ORDER_STEPS, DELIVERY_TYPE, DeliveryBadge, stoppedHelp, isStopped, rupees, statusLabel, statusTone, stepIndex, shortDate, dateTime } from "@/app/shared/orderStatus";
+import { billLines, paymentLabel, paymentState } from "@/app/shared/payment";
 import { TrackingPanel, CancellationPanel, ReturnPanel, RefundPanels } from "@/app/components/orders/OrderPanels";
 import CancelOrderDialog from "@/app/components/orders/CancelOrderDialog";
 import ReturnRequestDialog from "@/app/components/orders/ReturnRequestDialog";
@@ -98,8 +99,7 @@ export default function OrderDetailPage({ params }) {
   const tax = Number(order.tax || 0);
   const discount = Number(order.discount || 0);
   const total = Number(order.final_amount || 0);
-  const payMethod = order.payment?.method;
-  const paid = ['paid', 'success', 'completed', 'received'].includes(order.payment?.status);
+  const offer = order.extra?.offer?.amount ? order.extra.offer : null;
   const updates = [...(order.timeline || [])].reverse();
   const actions = order.actions || {};
   const deliveredAt = order.delivered_at;
@@ -262,15 +262,9 @@ export default function OrderDetailPage({ params }) {
               <FiCreditCard className="text-brand" aria-hidden="true" />
               <h2 className="font-semibold text-sm text-gray-900">Payment</h2>
             </div>
-            <p className="text-sm text-gray-700">{PAYMENT_METHOD[payMethod] || "Cash on delivery"}</p>
+            <p className="text-sm text-gray-700">{paymentLabel(order)}</p>
             <p className="text-sm text-gray-500 mt-3">Payment status</p>
-            <p className="text-sm font-medium text-gray-800">
-              {order.refund_info?.status === "processed" ? (order.refund_info.amount < total ? `${rupees(order.refund_info.amount)} refunded` : "Refunded")
-                : paid ? "Paid"
-                  : isStopped(order.status) ? "Nothing to pay"
-                    : (payMethod || "cod") === "cod" && stepIdx < 4 ? `Pay ${rupees(total)} when it arrives`
-                      : (payMethod || "cod") === "cod" ? "Paid in cash" : "Awaiting payment"}
-            </p>
+            <p className="text-sm font-medium text-gray-800">{paymentState(order)}</p>
           </div>
 
           {/* Order overview */}
@@ -314,10 +308,22 @@ export default function OrderDetailPage({ params }) {
                   <dd>−{rupees(discount)}</dd>
                 </div>
               )}
+              {offer && (
+                <div className="flex justify-between gap-3 text-brand">
+                  <dt>Oykloom offer{offer.code ? ` (${offer.code})` : ""}</dt>
+                  <dd className="shrink-0">−{rupees(offer.amount)}</dd>
+                </div>
+              )}
               <div className="flex justify-between font-semibold text-gray-900 pt-2 border-t border-gray-100 mt-2">
                 <dt>Total</dt>
                 <dd>{rupees(total)}</dd>
               </div>
+              {billLines(order).map((l) => (
+                <div key={l.label} className={`flex justify-between gap-3 ${l.strong ? "font-semibold text-gray-900" : "text-brand"}`}>
+                  <dt>{l.label}</dt>
+                  <dd className="shrink-0">{l.amount < 0 ? `−${rupees(-l.amount)}` : rupees(l.amount)}</dd>
+                </div>
+              ))}
             </dl>
           </div>
         </div>

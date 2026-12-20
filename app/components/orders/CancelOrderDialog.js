@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Dialog from '../ui/Dialog';
 import { orderApi } from '@/app/redux/services/apiService';
-import { rupees } from '@/app/shared/orderStatus';
+import { cancelRefundText, rupees } from '@/app/shared/payment';
 
 // Used until the reasons load from /v1/shop/orders/options (same keys).
 export const DEFAULT_CANCEL_REASONS = {
@@ -25,7 +25,6 @@ export default function CancelOrderDialog({ order, options, onClose, onDone }) {
   const [error, setError] = useState('');
   const reasons = Object.entries(options?.cancel_reasons || DEFAULT_CANCEL_REASONS);
   const refundDays = options?.refund_days || 7;
-  const paidOnline = order.payment?.method === 'payu' && order.payment?.status === 'paid';
 
   const submit = async (e) => {
     e?.preventDefault();
@@ -89,9 +88,7 @@ export default function CancelOrderDialog({ order, options, onClose, onDone }) {
         />
 
         <p className="mt-4 rounded-lg bg-gray-50 px-3 py-2 text-sm text-gray-700">
-          {paidOnline
-            ? `Your refund of ${rupees(order.final_amount)} goes back to your original payment method within ${refundDays} days.`
-            : 'This is a cash-on-delivery order, so there is nothing to refund.'}
+          {cancelRefundText(order, refundDays)}
         </p>
         {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
       </form>

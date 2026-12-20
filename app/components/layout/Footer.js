@@ -38,6 +38,7 @@ const ACCOUNT_LINKS = [
   { label: 'Returns & refunds', href: '/returns' },
   { label: 'Wishlist', href: '/wishlist' },
   { label: 'Cart', href: '/cart' },
+  { label: 'Gift cards', href: '/gift-card' },
 ];
 
 const POLICY_LINKS = [
