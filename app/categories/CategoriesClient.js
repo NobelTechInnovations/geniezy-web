@@ -6,10 +6,12 @@ import { FiChevronRight } from 'react-icons/fi';
 import { categoryApi } from '../redux/services/apiService';
 import { getCategoryRoute } from '../shared/utils/getCategoryRoute';
 import CategoryThumb from '../components/common/CategoryThumb';
+import { useMenu } from '../hooks/useMenu';
+import { departmentOf, earnPercent } from '../shared/earn';
 
 const isActive = (c) => !c.status || c.status === 'active';
 
-function CategoryCard({ category }) {
+function CategoryCard({ category, earns }) {
   const children = (category.children || []).filter(isActive);
   return (
     <section className="card p-4 flex flex-col">
@@ -19,6 +21,7 @@ function CategoryCard({ category }) {
           <h2 className="text-base font-semibold text-gray-900 group-hover:text-brand truncate">{category.name}</h2>
           <p className="text-xs text-gray-600">
             {children.length ? `${children.length} sub-categor${children.length === 1 ? 'y' : 'ies'}` : 'Shop all products'}
+            {earns && <> · <span className="font-semibold text-brand">Earn {earns}</span></>}
           </p>
         </div>
         <FiChevronRight className="text-gray-400 group-hover:text-brand shrink-0" />
@@ -44,6 +47,7 @@ function CategoryCard({ category }) {
 
 export default function CategoriesClient() {
   const [categories, setCategories] = useState(null);
+  const { menu } = useMenu(); // what an affiliate earns in each
   const [error, setError] = useState(null);
 
   const load = useCallback(async () => {
@@ -66,7 +70,9 @@ export default function CategoriesClient() {
           <Link href="/" className="hover:text-brand">Home</Link> <span className="mx-1">/</span> <span className="text-gray-700">All categories</span>
         </nav>
         <h1 className="text-xl font-semibold text-gray-900 md:text-2xl">All categories</h1>
-        <p className="mb-5 mt-1 text-sm text-gray-600">Pick a category to see what sellers near you have in stock.</p>
+        <p className="mb-5 mt-1 text-sm text-gray-600">
+          Pick a category to see what sellers near you have in stock. “Earn” is what you get when someone buys from your link: <Link href="/share-and-earn" className="font-medium text-brand hover:underline">Share &amp; earn</Link>.
+        </p>
 
         {error ? (
           <div className="card p-6 text-center">
@@ -99,7 +105,7 @@ export default function CategoriesClient() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {categories.map((category) => <CategoryCard key={category._id} category={category} />)}
+            {categories.map((category) => <CategoryCard key={category._id} category={category} earns={earnPercent(departmentOf(menu.departments, category._id))} />)}
           </div>
         )}
       </div>

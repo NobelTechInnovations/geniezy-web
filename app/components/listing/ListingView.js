@@ -8,6 +8,7 @@ import ProductCard from '../common/products/ProductCard';
 import ProductCardSkeleton from '../common/products/ProductCardSkeleton';
 import SponsoredSpace, { AdStrip } from '../ads/SponsoredSpace';
 import UnderResults from './UnderResults';
+import EarnStrip from '../common/EarnStrip';
 import LocationPrompt from '../common/LocationPrompt';
 import { locationLabel } from '../../services/deliveryLocation';
 import FilterPanel from './FilterPanel';
@@ -289,6 +290,8 @@ export default function ListingView({ mode, categoryId = null, query = '', onCat
                 </div>
                 <div className="hidden lg:block">{sortSelect}</div>
               </div>
+
+              <EarnStrip categoryId={crumbs[0]?._id} className="mt-3" />
 
               {/* Mobile: sort + filters open bottom sheets */}
               <div className="mt-3 grid grid-cols-2 gap-2 lg:hidden">

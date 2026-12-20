@@ -39,6 +39,7 @@ const ACCOUNT_LINKS = [
   { label: 'Wishlist', href: '/wishlist' },
   { label: 'Cart', href: '/cart' },
   { label: 'Gift cards', href: '/gift-card' },
+  { label: 'Share & earn', href: '/share-and-earn' },
 ];
 
 const POLICY_LINKS = [

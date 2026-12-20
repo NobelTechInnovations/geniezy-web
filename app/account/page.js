@@ -24,7 +24,8 @@ const GROUPS = [
     links: [
       { href: "/wishlist", icon: FiHeart, label: "Wishlist", sub: "Products you saved" },
       { href: "/cart", icon: FiShoppingBag, label: "Cart", sub: "Ready to check out" },
-      { href: "/gift-card", icon: FiGift, label: "Gift cards & Oykloom balance", sub: "Buy, send or add a code" },
+      { href: "/gift-card", icon: FiGift, FiShare2, label: "Gift cards & Oykloom balance", sub: "Buy, send or add a code" },
+      { href: "/share-and-earn", icon: FiShare2, label: "Share & earn", sub: "Your link, and what each category earns" },
     ],
   },
   {

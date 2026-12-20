@@ -20,6 +20,7 @@ import { cardPrice } from '../common/products/ProductCard';
 import { AdStrip } from '../ads/SponsoredSpace';
 import UnderResults from './UnderResults';
 import { useAdClick } from '@/app/hooks/useAdClick';
+import EarnStrip from '../common/EarnStrip';
 import LocationPrompt from '../common/LocationPrompt';
 import { locationLabel } from '../../services/deliveryLocation';
 import ScrollArea from '../ui/ScrollArea';
@@ -530,6 +531,8 @@ export default function GroceryView({
             {!firstLoad && <span>{total.toLocaleString('en-IN')} {total === 1 ? 'product' : 'products'}</span>}
           </p>
         </header>
+
+        <EarnStrip categoryId={crumbs[0]?._id} className="mt-3" />
 
         {!location && (
           <LocationPrompt className="mt-3" message={`${title || 'Grocery'} is delivered the same day by stores near you. Set your location to see what’s available.`} />

@@ -398,6 +398,8 @@ export const siteApi = {
     return data?.data || null;
   },
   /** Someone opened an affiliate's link (shared/referral.js). Best effort. */
+  /** Share & earn: { rates: [{ id, name, slug, rate_percent }], up_to_percent, max_per_order, window_days, return_window_days } */
+  affiliateRules: async (version = 'v1') => (await api.get(getVersionedEndpoint(version, 'site', 'affiliate'))).data?.data,
   affiliateClick: (code, version = 'v1') => api.post(getVersionedEndpoint(version, 'site', 'affiliate-click'), { code }).catch(() => {}),
 };
 
@@ -405,6 +407,9 @@ export const siteApi = {
 export const accountApi = {
   /** { gift, earned, total, entries } */
   wallet: async () => (await api.get(getVersionedEndpoint('v1', 'account', 'wallet'))).data?.data,
+  /** { joined, code, status, link, clicks, unsettled, settled, orders, rules } */
+  affiliate: async () => (await api.get(getVersionedEndpoint('v1', 'account', 'affiliate'))).data?.data,
+  joinAffiliate: async () => (await api.post(getVersionedEndpoint('v1', 'account', 'affiliate/join'), {})).data?.data,
   /** { bought, received, limits: { min, max, validity_days }, designs, payu } */
   giftCards: async () => (await api.get(getVersionedEndpoint('v1', 'account', 'gift-cards'))).data?.data,
   /** One card the buyer bought, after PayU. */
