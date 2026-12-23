@@ -373,7 +373,7 @@ export default function CartPage() {
                 : <Link href={buyHref} className="btn mt-4 h-11 w-full text-sm">Proceed to buy</Link>}
               {!signedIn && <p className="mt-2 text-center text-[12px] text-gray-600">You sign in first. Your cart comes with you.</p>}
               <p className="mt-3 text-[12px] text-gray-600">
-                Cancel free before packing, return after delivery. <Link href="/policies/returns" className="text-brand hover:underline">Returns policy</Link>
+                Cancel free until it is on its way, return after delivery. <Link href="/policies/returns" className="text-brand hover:underline">Returns policy</Link>
               </p>
             </div>
           </aside>

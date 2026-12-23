@@ -64,6 +64,7 @@ export default function PrivacyPage() {
         <li><strong>Delivery partners:</strong> your name, phone number, address and the delivery code.</li>
         <li><strong>PayU</strong>, our payment partner, for online payments and refunds.</li>
         <li><strong>Messaging providers</strong> that deliver login codes and order updates by WhatsApp, SMS or email.</li>
+        <li><strong>Oyklane Ads</strong>, which supplies the ads marked “Ads by Oyklane”: the address and category of the page you are on, your IP address, browser or phone type, screen width and a random number (deleted when you close the tab; in our app, when you delete the app), to choose an ad, limit how often you see it, count views, clicks and visitors, and spot false clicks. If you allow personalisation, also the words you searched. Never your name, phone number, email, address or orders. See the <A href="/policies/cookies">cookie policy</A>.</li>
         <li><strong>Cloud hosting and storage providers</strong> that run our servers.</li>
         <li><strong>Government authorities</strong>, when the law requires it.</li>
       </List>

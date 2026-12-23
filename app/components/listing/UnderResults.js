@@ -3,6 +3,7 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
 import ProductRow from '../common/products/ProductRow';
 import SponsoredSpace from '../ads/SponsoredSpace';
+import OyklaneSpace from '../ads/OyklaneSpace';
 import { recommendationApi, eventApi } from '../../redux/services/apiService';
 import { getAnonymousId } from '../../services/browsingHistory/anonymousId';
 import { useDeliveryLocation } from '../../hooks/useDeliveryLocation';
@@ -19,14 +20,15 @@ function rowLink({ sort, category }) {
 
 /**
  * Everything under a results page, across the full width: a sponsored
- * spotlight, then rows picked by the server for these results and this buyer
+ * spotlight and an ad from Oyklane Ads, then rows picked by the server for these results and this buyer
  * (recommended, also viewed, best sellers, deals, bought together, top rated,
  * trending, new, browsing history), with a sponsored row among them.
  * Loaded when the buyer gets near the end of the results.
  *   shown  ids of the products on this page: never repeated, and what
  *          "also viewed" and "bought together" start from
+ *   words  the category names the page is about (for the Oyklane ad)
  */
-export default function UnderResults({ categoryId, query, shown = [] }) {
+export default function UnderResults({ categoryId, query, words, shown = [] }) {
   const marker = useRef(null);
   const near = useNear(marker, 900);
   const { ready, location } = useDeliveryLocation();
@@ -68,7 +70,10 @@ export default function UnderResults({ categoryId, query, shown = [] }) {
 
   return (
     <div ref={marker} className="mt-6 flex w-full flex-col gap-4 sm:gap-5">
-      <SponsoredSpace space="spotlight" categoryId={categoryId} query={query} />
+      <div className="flex flex-wrap gap-4 empty:hidden">
+        <SponsoredSpace space="spotlight" categoryId={categoryId} query={query} className="w-full max-w-[540px]" />
+        <OyklaneSpace space="listing" words={words} query={query} />
+      </div>
       {near && rows === null && <><ProductRow title="Recommended for you" loading /><ProductRow title="Best sellers" loading /></>}
       {rows?.map((row, i) => (
         <Fragment key={row.key}>

@@ -21,6 +21,8 @@ import RecentViewProducts from '@/app/components/home/RecentViewProducts';
 import ProductReviews from '@/app/components/product-detail/ProductReviews';
 import { MoreInCategory, SameCategoryGrid } from '@/app/components/product-detail/CategoryRows';
 import SponsoredSpace from '@/app/components/ads/SponsoredSpace';
+import OyklaneSpace from '@/app/components/ads/OyklaneSpace';
+import { categoryWords } from '@/app/shared/oyklaneAds';
 import { cartService } from '@/app/services/cart/cartService';
 import ProductSkeleton from '@/app/components/product-detail/ProductSkeleton';
 import { wishlistApi } from '@/app/redux/services/apiService';
@@ -607,9 +609,11 @@ const ProductPage = ({ params }) => {
         </div>
       </div>
 
-      {/* ── Below the details, in this order: related products, the seller's own
+      {/* ── Below the details, in this order: an ad from Oyklane Ads, related products, the seller's own
           section, more rows, sponsored listings, reviews, then this category ── */}
       <div className="w-full px-3 sm:px-4 lg:px-6 pb-8 flex flex-col gap-4">
+        <OyklaneSpace space="product" words={categoryWords(productData.categoryPath)} />
+
         <RecommendationRail
           context="pdp"
           productId={gspin}

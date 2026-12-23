@@ -11,6 +11,7 @@ import { formatRupees } from '@/app/shared/utils/priceFormat';
 import { getProductRoute } from '@/app/shared/utils/getProductRoute';
 import { getCategoryRoute } from '@/app/shared/utils/getCategoryRoute';
 import { categoryIcon } from '@/app/shared/utils/categoryIcon';
+import { categoryWords } from '@/app/shared/oyklaneAds';
 import { cartService } from '@/app/services/cart/cartService';
 import { readCartLines } from '@/app/services/cart/cartLines';
 import { useToast } from '@/app/components/ui/Toast';
@@ -610,7 +611,7 @@ export default function GroceryView({
           </section>
         </div>
 
-        {!firstLoad && <UnderResults categoryId={categoryId} shown={(data?.products || []).map((p) => p.product_id)} />}
+        {!firstLoad && <UnderResults categoryId={categoryId} words={categoryWords(crumbs)} shown={(data?.products || []).map((p) => p.product_id)} />}
         {cart.count > 0 && <div className="h-20" aria-hidden="true" />}
       </div>
 

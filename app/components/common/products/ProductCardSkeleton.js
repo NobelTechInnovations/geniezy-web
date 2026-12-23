@@ -11,7 +11,6 @@ const ProductCardSkeleton = ({ framed = true }) => (
       <div className={`h-3.5 w-1/2 ${bar}`} />
       <div className={`h-6 w-3/5 ${bar}`} />
       <div className={`h-3.5 w-1/2 ${bar}`} />
-      <div className={`mt-auto h-9 w-full ${bar} rounded-[10px]`} />
     </div>
   </div>
 );

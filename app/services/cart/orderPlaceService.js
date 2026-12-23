@@ -4,7 +4,7 @@ import api from '@/app/redux/services/apiService';
 
 export const OrderService = {
 
-    /** Which payment options are switched on (public). */
+    /** Which payment options are switched on (public); payu_ways: the ways the PayU account takes. */
     paymentMethods: async () => {
         try {
             const response = await api.get('/v1/shop/payments/methods');
@@ -14,12 +14,12 @@ export const OrderService = {
         }
     },
 
-    /** PayU form for an order group placed with payment_method "payu". */
-    payuStart: async (orderGroupId) => {
+    /** PayU form for an order group placed with payment_method "payu". way: the row picked at checkout; PayU's page opens on it. */
+    payuStart: async (orderGroupId, way) => {
         const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
         if (!token) throw new Error('Please sign in again to pay.');
         try {
-            const response = await api.post('/v1/shop/payments/payu/start', { order_group_id: orderGroupId }, {
+            const response = await api.post('/v1/shop/payments/payu/start', { order_group_id: orderGroupId, way }, {
                 headers: { Authorization: `Bearer ${token}` }
             });
             if (!response.data?.success) throw new Error(response.data?.message || 'Could not start the payment');

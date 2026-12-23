@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FiChevronLeft, FiChevronRight, FiPackage, FiRotateCcw } from "react-icons/fi";
 import { orderApi } from "../redux/services/apiService";
-import { REFUND_REASON, RETURN_STEPS, mainRefund, refundMethodText, returnStage, rupees, shortDate } from "../shared/orderStatus";
-import { refundTo } from "../shared/payment";
+import { ReturnSteps } from "../components/orders/OrderPanels";
+import { REFUND_REASON, mainRefund, refundMethodText, returnStage, rupees, shortDate } from "../shared/orderStatus";
+import { returnLine, returnNow } from "../shared/returns";
 import usePageTitle from "../hooks/usePageTitle";
 
 /** The buyer's returns and refunds (cancellation refunds included), newest first. */
@@ -86,26 +87,18 @@ export default function ReturnsPage() {
                         </div>
                         <p className="mt-0.5 text-xs text-gray-600">Order #{o.order_number}{r?.requested_at ? ` · requested ${shortDate(r.requested_at)}` : ""}</p>
 
-                        {stage && stage.step >= 0 && r && (
-                          <ol className="mt-3 grid grid-cols-5 gap-1" aria-label="Return progress">
-                            {RETURN_STEPS.map((label, i) => (
-                              <li key={label}>
-                                <span className={`block h-1.5 rounded-full ${i <= stage.step ? "bg-brand" : "bg-gray-200"}`} />
-                                <span className={`mt-1 block text-[11px] leading-tight ${i <= stage.step ? "text-gray-900" : "text-gray-500"}`}>{label}</span>
-                              </li>
-                            ))}
-                          </ol>
-                        )}
+                        {r && <div className="mt-3"><ReturnSteps order={o} /></div>}
 
                         <p className="mt-3 text-sm text-gray-700">
                           {refund?.status === "processed"
                             ? `${rupees(refund.amount)} refunded to ${refundMethodText(refund.method)} on ${shortDate(refund.processed_at)}.`
                             : ["initiated", "processing", "failed"].includes(refund?.status)
                               ? `${rupees(refund.amount)} on its way to ${refundMethodText(refund.method)}${refund.expected_by ? `, by ${shortDate(refund.expected_by)}` : ""}.`
-                              : stage?.key === "rejected"
-                                ? `The seller did not accept this return${r?.note ? `: ${r.note}` : "."}`
-                                : r ? `Refund of ${rupees(r.amount)} to ${refundTo(o, r.refund_method)} once the item is back with the seller.` : ""}
+                              : returnLine(o) || ""}
                         </p>
+                        {r && returnNow(o)?.code && (
+                          <p className="mt-2 text-sm text-gray-700">Return code for the delivery partner: <strong className="font-mono tracking-widest">{returnNow(o).code}</strong></p>
+                        )}
                       </div>
                       <FiChevronRight className="mt-1 shrink-0 text-gray-400" aria-hidden="true" />
                     </Link>

@@ -7,13 +7,8 @@ import { formatRupees } from '@/app/shared/utils/priceFormat';
 import S3Image from '@/app/shared/utils/S3Image';
 import { getProductRoute } from '@/app/shared/utils/getProductRoute';
 import { swatchColor } from '@/app/shared/utils/colorSwatch';
-import { cartService } from '@/app/services/cart/cartService';
-import { useToast } from '@/app/components/ui/Toast';
-import LoadingButton from '@/app/components/ui/LoadingButton';
 import Stars from '@/app/components/ui/Stars';
-import { eventApi } from '@/app/redux/services/apiService';
 import { useAdClick } from '@/app/hooks/useAdClick';
-import { getAnonymousId } from '@/app/services/browsingHistory/anonymousId';
 
 const SWATCHES = 5;
 const LOW_STOCK = 5;
@@ -68,28 +63,28 @@ function Delivery({ type, quote }) {
   );
 }
 
-/** Colour dots; picking one shows that colour's photo, price and page. */
-function Colors({ colors, total, current, onPick, onPreview }) {
+/** Colour dots: pointing at one shows that colour's photo, a click opens the product in that colour. */
+function Colors({ colors, total, current, hrefOf, onOpen, onPreview }) {
   return (
     <div className="relative z-10 mb-1.5 flex w-fit items-center gap-1" onMouseLeave={() => onPreview(null)}>
       {colors.slice(0, SWATCHES).map((c) => {
         const fill = swatchColor(c.value);
         const on = c === current;
         return (
-          <button
+          <Link
             key={c.value}
-            type="button"
+            href={hrefOf(c)}
+            prefetch={false}
             title={c.value}
-            aria-label={`Show in ${c.value}`}
-            aria-pressed={on}
-            onClick={() => onPick(c)}
+            aria-label={`Open in ${c.value}`}
+            onClick={onOpen}
             onMouseEnter={() => onPreview(c)}
             className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border ${on ? 'border-brand' : 'border-transparent hover:border-gray-400'}`}
           >
             <span className="h-4 w-4 overflow-hidden rounded-full border border-black/15 bg-white" style={fill ? { background: fill } : undefined}>
               {!fill && c.image && <S3Image src={c.image} alt="" className="h-full w-full" objectFit="cover" />}
             </span>
-          </button>
+          </Link>
         );
       })}
       {total > SWATCHES && <span className="pl-0.5 text-[12px] text-gray-600">+{total - SWATCHES}</span>}
@@ -102,68 +97,26 @@ function Colors({ colors, total, current, onPick, onPreview }) {
  * a light tile (white photo backgrounds melt into it), then what the shop
  * really knows about the product, each line only when there is something to
  * say: colours, brand, title, rating, sold last month, price with M.R.P.,
- * delivery with its fee, shops nearby, low stock.
+ * delivery with its fee, shops nearby, low stock. No buttons: a click
+ * anywhere opens the product, where options are chosen and the cart is filled.
  *   framed  bordered card (grids); without it, for rows inside a section
  */
 const ProductCard = ({ product, onCardClick, framed = true }) => {
   const { _id, product_id, images = [], type = 'simple', title, delivery_type } = product;
-  const showToast = useToast();
-  const [picked, setPicked] = useState(null);
   const [preview, setPreview] = useState(null);
 
   const colors = product.colors || [];
   const own = colors.find((c) => c.sku === product.sku) || null;
-  const color = picked || own;
-  const shown = preview || color;
-  const other = picked && picked !== own; // another colour than the one the card came with
-  const sku = other ? picked.sku : product.sku;
-
-  const base = cardPrice(product);
-  const value = other && toNum(picked.price) != null ? toNum(picked.price) : base.value;
-  const sameDeal = value === base.value;
-  const mrp = sameDeal ? base.mrp : null;
-  const discount = sameDeal ? base.discount : 0;
-  const ranges = !other && toNum(product.price_max) != null ? toNum(product.price_max) > value : false;
-  const inStock = other ? picked.in_stock !== false : product.in_stock !== false;
-  const options = Number(product.variant_count) > 1 ? Number(product.variant_count) : 0;
-  const left = !options && inStock && product.stock > 0 && product.stock <= LOW_STOCK ? product.stock : 0;
-  const href = getProductRoute({ product_id, title, _id, sku, type });
-  const image = shown?.image || images[0]?.thumbnail_image || null;
+  const { value, mrp, discount } = cardPrice(product);
+  const ranges = toNum(product.price_max) != null && toNum(product.price_max) > value;
+  const inStock = product.in_stock !== false;
+  const left = !(Number(product.variant_count) > 1) && inStock && product.stock > 0 && product.stock <= LOW_STOCK ? product.stock : 0;
+  const hrefOf = (c) => getProductRoute({ product_id, title, _id, sku: c?.sku || product.sku, type });
+  const image = (preview || own)?.image || images[0]?.thumbnail_image || null;
 
   // Sponsored listing (paid placement): labelled, and an open is reported once.
   const reportAdClick = useAdClick(product);
   const opened = () => { reportAdClick(); onCardClick?.(product); };
-
-  const handleAddToCart = async () => {
-    reportAdClick();
-    const response = await cartService.addToCart({
-      gspin: product_id,
-      pid: _id,
-      p_sku: sku,
-      type,
-      quantity: 1,
-      title,
-      price: product.price,
-      images,
-      brand: product.brand,
-    });
-    if (response?.success) {
-      showToast(`"${title}" added to cart`);
-      eventApi.track({
-        eventType: 'add_to_cart',
-        productId: product_id,
-        categoryId: product.category_id?._id,
-        price: value,
-        quantity: 1,
-        value,
-        anonId: getAnonymousId(),
-      }).catch(() => {});
-    } else {
-      showToast(response?.message || 'Could not add to cart', 'error');
-    }
-  };
-
-  const button = 'relative z-10 h-9 w-full text-[13px]';
 
   return (
     <article className={`group/card relative flex h-full flex-col bg-white ${framed ? 'overflow-hidden rounded-xl border border-gray-200 transition-shadow duration-200 hover:border-gray-300 hover:shadow-md' : ''}`}>
@@ -179,16 +132,16 @@ const ProductCard = ({ product, onCardClick, framed = true }) => {
 
       <div className={`flex flex-1 flex-col pt-2.5 ${framed ? 'px-2.5 pb-2.5 sm:px-3 sm:pb-3' : ''}`}>
         {colors.length > 1 && (
-          <Colors colors={colors} total={Math.max(product.color_count || 0, colors.length)} current={color} onPick={setPicked} onPreview={setPreview} />
+          <Colors colors={colors} total={Math.max(product.color_count || 0, colors.length)} current={own} hrefOf={hrefOf} onOpen={opened} onPreview={setPreview} />
         )}
 
         {product.sponsored && <p className="text-[11px] leading-4 text-gray-500">Sponsored</p>}
         {product.brand && <p className="truncate text-[13px] font-semibold leading-5 text-gray-900">{product.brand}</p>}
 
-        {/* Stretched link: the whole card opens the product; dots and button stay their own controls */}
+        {/* Stretched link: the whole card opens the product; the dots stay their own links */}
         <h3 className="line-clamp-2 text-[13.5px] leading-5 text-gray-800">
           <Link
-            href={href}
+            href={hrefOf()}
             onClick={opened}
             className="after:absolute after:inset-0 after:content-[''] group-hover/card:text-brand focus-visible:outline-none focus-visible:after:rounded-xl focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-brand"
           >
@@ -229,18 +182,6 @@ const ProductCard = ({ product, onCardClick, framed = true }) => {
           </p>
         )}
         {left > 0 && <p className="text-[12px] font-medium leading-5 text-amber-700">Only {left} left</p>}
-
-        <div className="mt-auto pt-2.5">
-          {!inStock || value == null ? (
-            <button type="button" disabled className={`btn ${button}`}>{inStock ? 'Unavailable' : 'Out of stock'}</button>
-          ) : options > 0 ? (
-            <Link href={href} onClick={opened} className={`btn-plain ${button}`}>See {options} options</Link>
-          ) : (
-            <LoadingButton className={`btn ${button}`} loadingText="Adding…" onClick={handleAddToCart} aria-label={`Add ${title} to cart`}>
-              Add to cart
-            </LoadingButton>
-          )}
-        </div>
       </div>
     </article>
   );

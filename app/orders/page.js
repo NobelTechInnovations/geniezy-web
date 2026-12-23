@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FiPackage, FiChevronRight, FiSearch, FiRotateCcw, FiXCircle, FiExternalLink } from "react-icons/fi";
 import { orderApi } from "../redux/services/apiService";
-import { DeliveryBadge, isStopped, rupees, shortDate, statusLabel, statusTone, returnStage } from "../shared/orderStatus";
+import { DeliveryBadge, isStopped, orderNow, rupees, shortDate, statusLabel, returnStage } from "../shared/orderStatus";
 import usePageTitle from "../hooks/usePageTitle";
 
 const RETURN_STATUSES = ["return_requested", "return_in_process", "return_rejected", "returned", "refunded"];
@@ -181,8 +181,8 @@ export default function OrdersPage() {
                         <dd>#{order.order_number}</dd>
                       </div>
                     </dl>
-                    <span className={`text-xs font-semibold px-3 py-1 rounded-full shrink-0 ${statusTone(order.status)}`}>
-                      {statusLabel(order.status)}
+                    <span className={`text-xs font-semibold px-3 py-1 rounded-full shrink-0 ${orderNow(order).tone}`}>
+                      {orderNow(order).label}
                     </span>
                   </div>
 

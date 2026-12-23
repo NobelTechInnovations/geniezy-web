@@ -21,6 +21,7 @@ import { noteAds } from '../../services/pageAds';
 import { useDeliveryLocation } from '../../hooks/useDeliveryLocation';
 import { useMenu } from '../../hooks/useMenu';
 import { getCategoryRoute } from '../../shared/utils/getCategoryRoute';
+import { categoryWords } from '../../shared/oyklaneAds';
 import {
   FILTER_KEYS, SORT_OPTIONS, PAGE_SIZE, AD_SLOTS, splitList, parseAttrPairs, serializeAttrs, priceRangeLabel, countApplied, placeAds, withAds,
 } from './listingQuery';
@@ -387,6 +388,7 @@ export default function ListingView({ mode, categoryId = null, query = '', onCat
           <UnderResults
             categoryId={mode === 'category' ? categoryId : undefined}
             query={query || undefined}
+            words={crumbs.length ? categoryWords(crumbs) : facets?.categories?.[0]?.name}
             shown={(data?.products || []).map((p) => p.product_id)}
           />
         )}

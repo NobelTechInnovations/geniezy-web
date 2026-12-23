@@ -2,8 +2,10 @@
 
 import { useState } from 'react';
 import { FiCopy, FiCheck, FiTruck, FiRotateCcw, FiXCircle, FiExternalLink } from 'react-icons/fi';
-import { CANCELLED_BY, REFUND_REASON, RETURN_STEPS, dateTime, refundMethodText, returnStage, rupees, shortDate } from '@/app/shared/orderStatus';
+import { fileUrl } from '@/app/redux/services/apiService';
+import { CANCELLED_BY, DOOR_STATUSES, REFUND_REASON, dateTime, refundMethodText, returnStage, returnSteps, rupees, shortDate } from '@/app/shared/orderStatus';
 import { refundTo } from '@/app/shared/payment';
+import { returnNow } from '@/app/shared/returns';
 
 const card = 'card p-5';
 
@@ -25,6 +27,64 @@ function CopyButton({ text, label }) {
 }
 
 /** Courier and tracking ID the seller added when shipping a standard order. */
+/**
+ * Same-day orders: the code the buyer gives the driver at the door, the driver, and (22 Dec 2026)
+ * the cancel code that cancels it at the door instead. Hidden once the order is delivered or stopped.
+ */
+export function DoorCodesPanel({ order }) {
+  // Cancelled in the app as the driver picked it up: only the cancel code matters now.
+  if (order?.status === 'cancelled' && order.cancel_late && order.cancel_otp) {
+    return (
+      <section className={card} aria-labelledby="door-title">
+        <h2 id="door-title" className="mb-2 flex items-center gap-2 text-sm font-semibold text-gray-900">
+          <FiTruck className="text-brand" aria-hidden="true" /> Your cancel code
+        </h2>
+        <p className="text-sm text-gray-600">The delivery partner had already picked up your order when you cancelled. If it reaches you, give them this code and they take it back.</p>
+        <p className="mt-2 font-mono text-2xl font-semibold tracking-[0.3em] text-gray-900" aria-label={`Cancel code ${order.cancel_otp.split('').join(' ')}`}>{order.cancel_otp}</p>
+      </section>
+    );
+  }
+  if (!order?.delivery_otp || !DOOR_STATUSES.includes(order.status)) return null;
+  const onTheWay = order.status === 'out_for_delivery';
+  return (
+    <section className={card} aria-labelledby="door-title">
+      <h2 id="door-title" className="mb-3 flex items-center gap-2 text-sm font-semibold text-gray-900">
+        <FiTruck className="text-brand" aria-hidden="true" /> {onTheWay ? 'Your order is on its way' : 'Delivery'}
+      </h2>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div>
+          <p className="text-sm font-medium text-gray-900">Delivery code</p>
+          <p className="text-xs text-gray-500">Give it to the delivery partner only when your order reaches you.</p>
+          <p className="mt-2 flex items-center gap-2 font-mono text-2xl font-semibold tracking-[0.3em] text-gray-900" aria-label={`Delivery code ${order.delivery_otp.split('').join(' ')}`}>
+            {order.delivery_otp}
+          </p>
+        </div>
+        {order.cancel_otp && (
+          <div>
+            <p className="text-sm font-medium text-gray-900">Cancel code</p>
+            <p className="text-xs text-gray-500">
+              {onTheWay
+                ? "Don't want it any more? Give this code to the delivery partner at your door instead."
+                : 'Once your order is on its way, this code cancels it at the door.'}
+            </p>
+            <p className="mt-2 font-mono text-2xl font-semibold tracking-[0.3em] text-gray-500" aria-label={`Cancel code ${order.cancel_otp.split('').join(' ')}`}>
+              {order.cancel_otp}
+            </p>
+          </div>
+        )}
+      </div>
+      {order.driver?.name ? (
+        <p className="mt-4 text-sm text-gray-600">
+          {order.driver.name}{order.driver.vehicle_number ? ` (${order.driver.vehicle_number})` : ''} is your delivery partner.
+          {order.driver.phone && <> <a href={`tel:${order.driver.phone}`} className="font-medium text-brand underline">Call</a></>}
+        </p>
+      ) : order.status !== 'out_for_delivery' ? (
+        <p className="mt-4 text-sm text-gray-600">We are finding a delivery partner.</p>
+      ) : null}
+    </section>
+  );
+}
+
 export function TrackingPanel({ tracking }) {
   if (!tracking?.tracking_id) return null;
   return (
@@ -75,12 +135,52 @@ export function CancellationPanel({ order }) {
   );
 }
 
-/** The return request and where it stands. */
-export function ReturnPanel({ order }) {
+/** The steps of a return as a bar. */
+export function ReturnSteps({ order }) {
+  const steps = returnSteps(order);
+  if (!steps.length) return null;
+  return (
+    <ol className="grid gap-1" style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }} aria-label="Return progress">
+      {steps.map((s) => (
+        <li key={s.label} className="flex flex-col gap-1">
+          <span className={`h-1.5 rounded-full ${s.done ? 'bg-brand' : 'bg-gray-200'}`} />
+          <span className={`text-[11px] leading-tight ${s.done ? 'font-medium text-gray-900' : 'text-gray-500'}`}>
+            {s.label}
+            {s.current && <span className="sr-only"> (current)</span>}
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Photos({ title, photos }) {
+  if (!photos?.length) return null;
+  return (
+    <div className="mt-4">
+      <p className="text-sm text-gray-500">{title}</p>
+      <ul className="mt-1 flex flex-wrap gap-2">
+        {photos.map((p, i) => (
+          <li key={p.url}>
+            <a href={fileUrl(p.url)} target="_blank" rel="noopener noreferrer" className="block h-20 w-20 overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={fileUrl(p.url)} alt={p.label || `Photo ${i + 1}`} loading="lazy" className="h-full w-full object-cover" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** The return request: what happens now, the code for the delivery partner, what they checked, and the request itself. */
+export function ReturnPanel({ order, onKeep }) {
   const r = order.return_request;
   const stage = returnStage(order);
   if (!r || !stage) return null;
-  const rejected = stage.step < 0;
+  const now = returnNow(order);
+  const closed = stage.step < 0;
+  const checks = r.pickup?.checks || [];
   return (
     <section className={card} aria-labelledby="return-title">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -90,18 +190,25 @@ export function ReturnPanel({ order }) {
         <span className={`rounded-full px-3 py-1 text-xs font-semibold ${stage.tone}`}>{stage.label}</span>
       </div>
 
-      {!rejected && (
-        <ol className="mb-4 grid grid-cols-5 gap-1" aria-label="Return progress">
-          {RETURN_STEPS.map((label, i) => (
-            <li key={label} className="flex flex-col gap-1">
-              <span className={`h-1.5 rounded-full ${i <= stage.step ? 'bg-brand' : 'bg-gray-200'}`} />
-              <span className={`text-[11px] leading-tight ${i <= stage.step ? 'font-medium text-gray-900' : 'text-gray-500'}`}>
-                {label}
-                {i === stage.step && <span className="sr-only"> (current)</span>}
-              </span>
-            </li>
-          ))}
-        </ol>
+      {!closed && <div className="mb-4"><ReturnSteps order={order} /></div>}
+
+      {now && (
+        <div className={`mb-4 rounded-lg px-4 py-3 ${stage.key === 'rejected' || stage.key === 'review' ? 'bg-amber-50' : 'bg-gray-50'}`} role="status">
+          <p className="text-sm font-semibold text-gray-900">{now.title}</p>
+          <p className="mt-0.5 text-sm text-gray-700">{now.text}</p>
+          {now.code && (
+            <>
+              <p className="mt-3 text-xs font-medium text-gray-700">Return code</p>
+              <p className="font-mono text-2xl font-semibold tracking-[0.3em] text-gray-900" aria-label={`Return code ${now.code.split('').join(' ')}`}>{now.code}</p>
+            </>
+          )}
+          {now.driver?.name && (
+            <p className="mt-2 text-sm text-gray-600">
+              {now.driver.name}{now.driver.vehicle_number ? ` (${now.driver.vehicle_number})` : ''} is your delivery partner.
+              {now.driver.phone && <> <a href={`tel:${now.driver.phone}`} className="font-medium text-brand underline">Call</a></>}
+            </p>
+          )}
+        </div>
       )}
 
       <dl className="grid gap-3 text-sm sm:grid-cols-2">
@@ -113,22 +220,39 @@ export function ReturnPanel({ order }) {
           <dt className="text-gray-500">Reason</dt>
           <dd className="text-gray-900">{r.reason_text || r.reason}{r.details ? ` · “${r.details}”` : ''}</dd>
         </div>
-        <div>
-          <dt className="text-gray-500">Refund</dt>
-          <dd className="text-gray-900">{rupees(r.amount)} to {refundTo(order, r.refund_method)}</dd>
-        </div>
+        {!closed && (
+          <div>
+            <dt className="text-gray-500">Refund</dt>
+            <dd className="text-gray-900">{rupees(r.amount)} to {refundTo(order, r.refund_method)}</dd>
+          </div>
+        )}
         <div>
           <dt className="text-gray-500">Requested</dt>
           <dd className="text-gray-900">{dateTime(r.requested_at)}</dd>
         </div>
       </dl>
 
-      {rejected && (
-        <p className="mt-4 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          The seller did not accept this return{r.note ? `: ${r.note}` : '.'} If you think this is wrong, contact us from Help and quote order #{order.order_number}.
-        </p>
+      <Photos title="Your photos" photos={(r.photos || []).map((url) => ({ url }))} />
+
+      {checks.length > 0 && (
+        <div className="mt-4">
+          <p className="text-sm text-gray-500">Checked at your door</p>
+          <ul className="mt-1 space-y-1 text-sm text-gray-900">
+            {checks.map((c) => (
+              <li key={c.key} className="flex items-start gap-2">
+                {c.ok ? <FiCheck className="mt-0.5 shrink-0 text-brand" aria-hidden="true" /> : <FiXCircle className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />}
+                <span>{c.question} <span className="font-medium">{c.ok ? 'Yes' : 'No'}</span></span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-      {!rejected && r.note && <p className="mt-3 text-sm text-gray-600">Seller’s note: {r.note}</p>}
+      <Photos title="Photos taken by the delivery partner" photos={r.pickup?.photos} />
+
+      {!closed && r.note && <p className="mt-3 text-sm text-gray-600">Seller’s note: {r.note}</p>}
+      {order.actions?.can_cancel_return && (
+        <button type="button" onClick={onKeep} className="btn-plain mt-4 min-h-11 px-4 text-sm">I’ll keep the item</button>
+      )}
     </section>
   );
 }

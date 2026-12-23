@@ -72,7 +72,7 @@ export default function CheckoutShell({ children }) {
 
   if (loading) {
     return (
-      <div className="bg-canvas min-h-screen">
+      <div className="classic bg-canvas min-h-screen">
         <header className="bg-white py-2.5 border-b border-gray-200">
           <div className="max-w-screen-xl mx-auto px-4 flex items-center justify-between">
             <Link href="/" className="mr-5" aria-label="Oykloom home">
@@ -111,7 +111,7 @@ export default function CheckoutShell({ children }) {
 
   if (error) {
     return (
-      <div className="bg-canvas min-h-screen flex items-center justify-center px-4">
+      <div className="classic bg-canvas min-h-screen flex items-center justify-center px-4">
         <div className="card text-center p-6 max-w-sm">
           <h2 className="text-lg font-semibold mb-2 text-gray-900">We couldn&apos;t load checkout</h2>
           <p className="text-sm text-gray-600 mb-4">{error}</p>
@@ -126,7 +126,7 @@ export default function CheckoutShell({ children }) {
 
   return (
     <CheckoutContext.Provider value={{ checkoutData, addressData, setAddressData }}>
-      <div className="bg-canvas min-h-screen">
+      <div className="classic bg-canvas min-h-screen">
         <header className="bg-white py-2.5 border-b border-gray-200">
           <div className="max-w-screen-xl mx-auto px-4 flex items-center justify-between">
             <Link href="/" className="mr-5" aria-label="Oykloom home">

@@ -15,6 +15,7 @@ const ESSENTIAL = [
   ['Affiliate link (local storage)', 'If you came from someone’s affiliate link: their code and when you opened it, so they can earn from your order', '90 days, or until you open another affiliate link'],
   ['Sponsored product in the header (session storage)', 'Keeps the same sponsored product in the header while you move between pages', '15 minutes, or until you close the tab'],
   ['Tab ID (session storage)', 'Counts each sponsored-product click once, so sellers are not charged twice', 'Deleted when you close the tab'],
+  ['Ad number (session storage)', 'A random number for Oyklane Ads, so the same ad is not shown to you too often, and to count visitors and spot false clicks', 'Deleted when you close the tab'],
 ];
 
 const PERSONALISATION = [
@@ -82,6 +83,12 @@ export default function CookiePolicyPage() {
       <List>
         <li>We use no third-party advertising or analytics cookies.</li>
         <li>Sponsored products are chosen from the page you are on, not from tracking you across sites.</li>
+        <li>
+          Ads marked “Ads by Oyklane” come from Oyklane Ads. When one is about to show, your browser asks Oyklane Ads for it and sends the page’s
+          address and category, your screen width and the ad number above (and, if personalisation is on, the words you searched). As with any
+          website, it also sees your IP address and browser. It sets no cookies on our site. Opening an ad takes you through Oyklane Ads to the
+          advertiser’s website, which is told that you came from that ad. Both have their own policies.
+        </li>
         <li>When you pay online you move to PayU’s payment page, which may set its own cookies under PayU’s policies.</li>
       </List>
 

@@ -6,12 +6,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FiChevronLeft, FiPackage, FiMapPin, FiCreditCard, FiHelpCircle, FiRotateCcw, FiXCircle, FiMessageSquare } from "react-icons/fi";
 import { orderApi } from "@/app/redux/services/apiService";
-import { ORDER_STEPS, DELIVERY_TYPE, DeliveryBadge, stoppedHelp, isStopped, rupees, statusLabel, statusTone, stepIndex, shortDate, dateTime } from "@/app/shared/orderStatus";
+import { DOOR_STATUSES, ORDER_STEPS, DELIVERY_TYPE, DeliveryBadge, stoppedHelp, isStopped, orderNow, rupees, statusLabel, stepIndex, shortDate, dateTime } from "@/app/shared/orderStatus";
 import { billLines, paymentLabel, paymentState } from "@/app/shared/payment";
-import { TrackingPanel, CancellationPanel, ReturnPanel, RefundPanels } from "@/app/components/orders/OrderPanels";
+import { TrackingPanel, CancellationPanel, ReturnPanel, RefundPanels, DoorCodesPanel } from "@/app/components/orders/OrderPanels";
 import CancelOrderDialog from "@/app/components/orders/CancelOrderDialog";
 import ReturnRequestDialog from "@/app/components/orders/ReturnRequestDialog";
+import KeepItemDialog from "@/app/components/orders/KeepItemDialog";
 import { useToast } from "@/app/components/ui/Toast";
+import { returnIsLive } from "@/app/shared/returns";
 import { loginUrl } from "@/app/services/session";
 
 const pill = "min-h-11 px-5 text-sm";
@@ -25,7 +27,7 @@ export default function OrderDetailPage({ params }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [options, setOptions] = useState(null);
-  const [dialog, setDialog] = useState(null); // 'cancel' | 'return'
+  const [dialog, setDialog] = useState(null); // 'cancel' | 'return' | 'keep'
 
   useEffect(() => {
     const token = typeof window !== "undefined" ? localStorage.getItem("geniezy_token") : null;
@@ -57,6 +59,19 @@ export default function OrderDetailPage({ params }) {
     if (orderId) fetchOrder();
     orderApi.getOptions().then((r) => r?.success && setOptions(r.data)).catch(() => {});
   }, [orderId, router]);
+
+  // On its way to the buyer or back to the shop: the page follows by itself while it is being looked at.
+  const live = DOOR_STATUSES.includes(order?.status) || returnIsLive(order);
+  useEffect(() => {
+    if (!live) return undefined;
+    const look = () => {
+      if (document.visibilityState !== "visible") return;
+      orderApi.getOrderDetail(orderId).then((r) => r?.success && setOrder(r.data)).catch(() => { /* the next look */ });
+    };
+    const timer = setInterval(look, 30000);
+    document.addEventListener("visibilitychange", look);
+    return () => { clearInterval(timer); document.removeEventListener("visibilitychange", look); };
+  }, [live, orderId]);
 
   // ?action=return from the orders list opens the return form straight away.
   useEffect(() => {
@@ -149,8 +164,8 @@ export default function OrderDetailPage({ params }) {
           <div className="px-6 py-6 border-b border-gray-200">
             {isStopped(order.status) ? (
               <div>
-                <span className={`inline-block text-sm font-semibold px-3 py-1 rounded-full ${statusTone(order.status)}`}>
-                  {statusLabel(order.status)}
+                <span className={`inline-block text-sm font-semibold px-3 py-1 rounded-full ${orderNow(order).tone}`}>
+                  {orderNow(order).label}
                 </span>
                 {stoppedHelp(order) && <p className="text-sm text-gray-500 mt-2">{stoppedHelp(order)}</p>}
               </div>
@@ -187,7 +202,7 @@ export default function OrderDetailPage({ params }) {
             )}
             {!isStopped(order.status) && stepIdx < 4 && (
               <p className="mt-4 text-sm text-gray-600">
-                Now: <span className="font-medium text-gray-900">{statusLabel(order.status)}</span>
+                Now: <span className="font-medium text-gray-900">{orderNow(order).label}</span>
               </p>
             )}
             {deliveredAt && (
@@ -201,8 +216,10 @@ export default function OrderDetailPage({ params }) {
               {actions.can_return && actions.return_open_until
                 ? <>You can return items until <span className="font-medium text-gray-900">{shortDate(actions.return_open_until)}</span>.</>
                 : actions.can_cancel
-                  ? "You can cancel until the seller packs your order."
-                  : order.status === "delivered"
+                  ? "You can cancel until the delivery partner picks up your order."
+                  : actions.cancel_at_door
+                    ? "On its way: to cancel, give the delivery partner your cancel code at the door."
+                    : order.status === "delivered"
                     ? "The return window for this order has closed."
                     : "Need help with this order?"}
             </p>
@@ -228,9 +245,10 @@ export default function OrderDetailPage({ params }) {
         </div>
 
         <div className="space-y-4 mb-5">
+          <DoorCodesPanel order={order} />
           <CancellationPanel order={order} />
           <RefundPanels order={order} />
-          <ReturnPanel order={order} />
+          <ReturnPanel order={order} onKeep={() => setDialog("keep")} />
           <TrackingPanel tracking={order.tracking} />
         </div>
 
@@ -383,7 +401,7 @@ export default function OrderDetailPage({ params }) {
                 <li key={`${u.status}-${u.at}-${i}`} className="flex gap-3 py-2">
                   <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${i === 0 ? "bg-brand" : "bg-gray-300"}`} aria-hidden="true" />
                   <div>
-                    <p className="text-sm font-medium text-gray-800">{statusLabel(u.status)}</p>
+                    <p className="text-sm font-medium text-gray-800">{u.status === "return_rejected" ? orderNow(order).label : statusLabel(u.status)}</p>
                     {u.note && <p className="text-sm text-gray-600">{u.note}</p>}
                     <p className="text-xs text-gray-500">{dateTime(u.at)}</p>
                   </div>
@@ -408,6 +426,13 @@ export default function OrderDetailPage({ params }) {
           options={options}
           onClose={() => setDialog(null)}
           onDone={(updated) => onChanged(updated, "Return requested. The seller will review it.")}
+        />
+      )}
+      {dialog === "keep" && (
+        <KeepItemDialog
+          order={order}
+          onClose={() => setDialog(null)}
+          onDone={(updated) => onChanged(updated, "The return stops. Keep the item.")}
         />
       )}
     </main>

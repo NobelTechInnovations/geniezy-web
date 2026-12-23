@@ -62,7 +62,7 @@ export default function CookieBanner({ aboveBottomNav = false }) {
         <p id="cookie-banner-text" className="mt-1 text-sm leading-relaxed text-gray-600">
           Essential cookies and storage keep you signed in and remember your cart and delivery location.
           With your OK we also remember the products you view, to show “Recently viewed” and better suggestions.
-          We use no third-party advertising or analytics trackers.{' '}
+          We use no third-party advertising or analytics cookies.{' '}
           <Link href="/policies/cookies" className="font-medium text-brand underline underline-offset-2">Cookie policy</Link>
         </p>
 

@@ -13,7 +13,7 @@ import { FooterCare, FooterCompanyLine, CookieSettingsButton } from '../legal/Bu
 const TRUST = [
   { icon: FiTruck, title: 'Same-day delivery', sub: 'From shops that deliver to your area' },
   { icon: FiPackage, title: 'Standard delivery', sub: 'For everything else, wherever you are' },
-  { icon: FiRotateCcw, title: 'Easy returns', sub: 'Cancel before packing, return after delivery' },
+  { icon: FiRotateCcw, title: 'Easy returns', sub: 'Cancel before it is on its way, return after delivery' },
   { icon: FiMapPin, title: 'Track every order', sub: 'Live status in Your orders' },
 ];
 

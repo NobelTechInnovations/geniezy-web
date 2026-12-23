@@ -41,8 +41,8 @@ export default function ReturnsPolicy() {
 
       <H2 id="cancel">Cancelling an order</H2>
       <ul className="mt-2 list-disc space-y-1.5 pl-5">
-        <li>You can cancel free of charge until the seller packs your order. Open the order and choose <strong>Cancel order</strong>.</li>
-        <li>Once it is packed or on its way, it can no longer be cancelled. You can return it after delivery instead.</li>
+        <li>You can cancel free of charge until the delivery partner picks up your order. Open the order and choose <strong>Cancel order</strong>. Once a same-day order is on its way, you can still cancel at your door: give the delivery partner the cancel code shown in your order instead of the delivery code.</li>
+        <li>An order sent by courier can no longer be cancelled once it has shipped. You can return it after delivery instead.</li>
         <li>If the seller cannot fulfil your order, or a same-day order is not shipped in time, the order is cancelled and you are told on the order page.</li>
         <li>If you paid online, the full amount is refunded to your original payment method within <N v={refundDays} /> days of the cancellation.</li>
       </ul>
@@ -61,14 +61,19 @@ export default function ReturnsPolicy() {
       <H2 id="how">How to return</H2>
       <ol className="mt-2 list-decimal space-y-1.5 pl-5">
         <li>Go to <Link href="/orders" className="font-medium text-brand hover:underline">Your orders</Link>, open the delivered order and choose <strong>Return items</strong>.</li>
-        <li>Choose the items, the reason and, if you like, tell us what happened.</li>
+        <li>Choose the items and the reason, and tell us what happened. If the item is damaged, wrong, expired or not as described, add photos that show it.</li>
         <li>If you paid in cash on delivery, enter the UPI ID where you want the refund.</li>
-        <li>The seller reviews the request. If it is approved, the item is picked up from you; if it is not, the reason is shown on your order.</li>
+        <li>The seller reviews the request. If it is not approved, the reason is shown on your order.</li>
+        <li>For a same-day order, an Oykloom delivery partner collects the item at your door. They check that it is the right item and in the condition you described, and take photos of it. When you hand it over, give them the return code shown in your order.</li>
+        <li>For an order sent by courier, the seller arranges the pickup with you.</li>
+        <li>If an item does not pass the check, it stays with you and Oykloom decides what happens next. If you miss the delivery partner, another one comes later.</li>
+        <li>If something was missing, there is nothing to send back.</li>
+        <li>Changed your mind? You can keep the item until it is collected: open the order and choose <strong>I’ll keep the item</strong>. The same return can’t be asked for again.</li>
       </ol>
 
       <H2 id="refunds">Refunds</H2>
       <ul className="mt-2 list-disc space-y-1.5 pl-5">
-        <li>Your refund starts as soon as the returned item is back with the seller, and reaches you within <N v={refundDays} /> days.</li>
+        <li>Your refund starts as soon as the returned item is back with the seller, or as soon as the request is approved when there is nothing to send back. It reaches you within <N v={refundDays} /> days.</li>
         <li>Orders paid online are refunded to the original payment method; cash-on-delivery orders to the UPI ID you gave.</li>
         <li>You get back the price you paid for the returned items.</li>
         <li>Follow every return and refund on <Link href="/returns" className="font-medium text-brand hover:underline">Returns &amp; refunds</Link>.</li>

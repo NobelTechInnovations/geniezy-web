@@ -115,7 +115,7 @@ const SECTIONS = [
         a: (
           <p>
             Open the order in <Link href="/orders" className="text-brand hover:underline">Your orders</Link> and choose
-            <strong> Cancel order</strong>. You can cancel until the seller packs it; after that, return it once it is delivered.
+            <strong> Cancel order</strong>. You can cancel until the delivery partner picks it up. Once it is on its way, give the delivery partner your cancel code at the door; after delivery, return it instead.
           </p>
         ),
       },
@@ -125,6 +125,18 @@ const SECTIONS = [
           <p>
             Open the delivered order and choose <strong>Return items</strong>, then pick the items and the reason. Each item
             shows the date you can return it until. Groceries can be returned only if they arrive damaged, wrong, missing or expired.
+            Add photos when something is wrong with the item.
+          </p>
+        ),
+      },
+      {
+        q: 'How is my return collected?',
+        a: (
+          <p>
+            For a same-day order, an Oykloom delivery partner comes to your door. They check the item, take photos of it and
+            ask for the return code shown in your order. Give the code only when you hand over the item. For an order sent by
+            courier, the seller arranges the pickup with you. If you want to keep the item, choose{' '}
+            <strong>I’ll keep the item</strong> before it is collected.
           </p>
         ),
       },

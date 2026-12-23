@@ -17,7 +17,7 @@ export const DEFAULT_CANCEL_REASONS = {
 
 const btn = 'min-h-11 px-5 text-sm';
 
-/** Asks why, then cancels the order before the seller packs it. */
+/** Asks why, then cancels the order before the delivery partner picks it up. */
 export default function CancelOrderDialog({ order, options, onClose, onDone }) {
   const [reason, setReason] = useState('');
   const [note, setNote] = useState('');

@@ -140,7 +140,7 @@ export default function AddressForm({ onSaved, onCancel, makeDefault = true, nea
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2" role="radiogroup" aria-label="Address type">
           {['home', 'work', 'other'].map((t) => (
-            <label key={t} className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-medium capitalize has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${form.addressType === t ? 'border-brand bg-brand-soft text-brand' : 'border-gray-300 text-gray-700 hover:border-gray-400'}`}>
+            <label key={t} className={`cursor-pointer rounded-sm border px-3.5 py-1.5 text-xs font-medium capitalize has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand ${form.addressType === t ? 'border-brand bg-brand-soft text-brand' : 'border-gray-300 text-gray-700 hover:border-gray-400'}`}>
               <input type="radio" name="addressType" value={t} checked={form.addressType === t} onChange={set('addressType')} className="sr-only" />
               {t}
             </label>

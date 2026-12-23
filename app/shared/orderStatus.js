@@ -2,9 +2,11 @@
 // shared lifecycle in packages/events (ORDER_STATUS_RANK); several internal
 // steps (seller confirmation, driver pickup…) map onto one buyer-facing step.
 // How it is paid and where its money goes back: ./payment.js.
+// A return, step by step: ./returns.js.
 import { isStopped, refundMethodText, rupees, stoppedMoney } from './payment';
+import { mainRefund, returnStage, returnSteps } from './returns';
 
-export { isStopped, refundMethodText, rupees };
+export { isStopped, mainRefund, refundMethodText, returnStage, returnSteps, rupees };
 
 export const ORDER_STEPS = [
   { key: 'placed', label: 'Order placed' },
@@ -69,6 +71,15 @@ export const statusLabel = (status) =>
 
 export const statusTone = (status) => STATUS[status || 'pending']?.[1] || 'bg-gray-100 text-gray-700';
 
+/** The same for a whole order: a return the buyer stopped was not refused by the shop. */
+export function orderNow(order) {
+  const closed = order?.status === 'return_rejected' ? returnStage(order) : null;
+  return closed ? { label: closed.label, tone: closed.tone } : { label: statusLabel(order?.status), tone: statusTone(order?.status) };
+}
+
+/** A driver may come to the door: the delivery code is shown and the page follows by itself. */
+export const DOOR_STATUSES = ['ready_to_pickup', 'driver_accepted', 'out_for_delivery'];
+
 /** Who cancelled, in the buyer's words. */
 export const CANCELLED_BY = {
   buyer: 'You cancelled this order',
@@ -83,31 +94,8 @@ export const shortDate = (d) => (d ? new Date(d).toLocaleDateString('en-IN', dat
 /** "8 Dec, 4:05 pm" */
 export const dateTime = (d) => (d ? new Date(d).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '');
 
-/** The refund of this order's return, or else all its refunds as one line. */
-export const mainRefund = (order) => (order?.return_request ? order.refunds?.find((x) => x.reason === 'return') || (order.refunds ? null : order.refund_info) : order?.refund_info) || null;
-
 /** What each refund is for. */
 export const REFUND_REASON = { cancellation: 'Cancelled order', return: 'Returned item', missing_item: 'Missing item', not_delivered: 'Order not delivered' };
-
-/**
- * Where a return or refund stands, for the returns page and order details:
- * { key, label, tone, step } with step 0 requested · 1 approved · 2 item back · 3 refund started · 4 refunded.
- */
-export function returnStage(order) {
-  const r = order?.return_request;
-  // An order can have several refunds: a return is judged by its own, not by one for a missing item.
-  const refund = mainRefund(order);
-  if (!r && refund?.reason === 'missing_item') return null; // the rest of the order goes on
-  if (refund?.status === 'processed') return { key: 'refunded', label: 'Refunded', tone: 'bg-brand-soft text-brand', step: 4 };
-  if (['initiated', 'processing', 'failed'].includes(refund?.status)) return { key: 'refund_started', label: 'Refund started', tone: 'bg-info-50 text-info-700', step: 3 };
-  if (!r) return null;
-  if (r.decision === 'rejected' || order.status === 'return_rejected') return { key: 'rejected', label: 'Return not accepted', tone: 'bg-amber-50 text-amber-800', step: -1 };
-  if (r.received_at || order.status === 'returned') return { key: 'received', label: 'Item received by seller', tone: 'bg-info-50 text-info-700', step: 2 };
-  if (r.decision === 'approved' || order.status === 'return_in_process') return { key: 'approved', label: 'Return approved', tone: 'bg-info-50 text-info-700', step: 1 };
-  return { key: 'requested', label: 'Return requested', tone: 'bg-gray-100 text-gray-700', step: 0 };
-}
-
-export const RETURN_STEPS = ['Requested', 'Approved', 'Item picked up', 'Refund started', 'Refunded'];
 
 /** What a stopped order means for the buyer, with what happens to their money. */
 export function stoppedHelp(order) {

@@ -318,6 +318,9 @@ export const complaintApi = {
   reply: async (reference, text) => (await api.post(`${getVersionedEndpoint('v1', 'complaints', encodeURIComponent(reference))}/messages`, { text })).data,
 };
 
+/** A picture the API serves, as it names it: a path on the API, or a full address. */
+export const fileUrl = (path) => (String(path || '').startsWith('/') ? `${API_CONFIG.baseURL.replace(/\/+$/, '')}${path}` : path);
+
 export const orderApi = {
   /**
    * All orders placed by the logged-in customer, newest first. A single
@@ -346,15 +349,29 @@ export const orderApi = {
     }
   },
 
-  /** Cancel before the seller packs it: { reason (key of cancel_reasons), note } */
+  /** Cancel before the delivery partner picks it up: { reason (key of cancel_reasons), note } */
   cancelOrder: async (orderId, body, version = 'v1') => {
     const response = await api.post(getVersionedEndpoint(version, 'orders', `${orderId}/cancel`), body);
     return response.data;
   },
 
-  /** Return delivered items: { items: [{ item_id, qty }], reason, details, upi } */
+  /** One photo for a return → data.url, to send with the request. */
+  addReturnPhoto: async (photo, version = 'v1') => {
+    const form = new FormData();
+    form.append('image', photo, 'photo.jpg');
+    const response = await api.post(getVersionedEndpoint(version, 'orders', 'return-photos'), form, { headers: { 'Content-Type': 'multipart/form-data' } });
+    return response.data;
+  },
+
+  /** Return delivered items: { items: [{ item_id, qty }], reason, details, upi, photos: [url] } */
   requestReturn: async (orderId, body, version = 'v1') => {
     const response = await api.post(getVersionedEndpoint(version, 'orders', `${orderId}/return`), body);
+    return response.data;
+  },
+
+  /** Keep the item after all, until it is collected. */
+  cancelReturn: async (orderId, version = 'v1') => {
+    const response = await api.post(getVersionedEndpoint(version, 'orders', `${orderId}/return/cancel`), {});
     return response.data;
   },
 
