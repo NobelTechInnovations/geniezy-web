@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { worksWithoutLocation } from '../app/shared/locationGate.js';
 
-test('policies, help, signing in, gift cards and Share & earn open without choosing a delivery location', () => {
-  for (const path of ['/policies', '/policies/cookies', '/help', '/login', '/auth/google', '/gift-card', '/share-and-earn']) {
+test('policies, help, deleting an account, signing in, gift cards and Share & earn open without choosing a delivery location', () => {
+  for (const path of ['/policies', '/policies/cookies', '/help', '/delete-account', '/login', '/auth/google', '/gift-card', '/share-and-earn']) {
     assert.equal(worksWithoutLocation(path), true, path);
   }
 });
