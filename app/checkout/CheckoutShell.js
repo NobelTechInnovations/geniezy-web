@@ -7,6 +7,7 @@ import api from '../redux/services/apiService';
 import Logo from '../components/brand/Logo';
 import { useRouter } from 'next/navigation';
 import { endSession, loginUrl, tokenLive } from '../services/session';
+import { at } from '../services/cart/cartService';
 
 // Create context for checkout data
 export const CheckoutContext = createContext();
@@ -34,6 +35,7 @@ export default function CheckoutShell({ children }) {
         // Fetch both checkout and address data in parallel
         const [checkoutResponse, addressResponse] = await Promise.all([
           api.get('/v1/shop/cart/checkout', {
+            params: at(), // until an address is saved
             headers: { Authorization: `Bearer ${token}` }
           }),
           api.get('/v1/shop/cart/checkout/addressinfo', {

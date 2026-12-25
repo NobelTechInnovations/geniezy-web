@@ -1,4 +1,5 @@
 import api from '@/app/redux/services/apiService';
+import { getLocationFromLocalStorage } from '../deliveryLocation';
 import { addToCart, getCartItems, updateCartItem, updateCartItemQuantity, removeFromCart as removeLocalCartItem, clearCart } from '../indexedDB';
 
 // Simple event to notify components of cart updates
@@ -11,10 +12,13 @@ const dispatchCartUpdateEvent = () => {
   }
 };
 
-
+/** Where the buyer shops for: the shops near it set the price and stock of an item many shops sell, and the delivery. */
+export const at = () => {
+  const loc = getLocationFromLocalStorage();
+  return loc?.latitude != null && loc?.longitude != null ? { lat: loc.latitude, lng: loc.longitude } : {};
+};
 
 export const cartService = {
-
 
   addToCart: async (productData) => {
     const { gspin, pid, p_sku, type, quantity } = productData;
@@ -34,6 +38,7 @@ export const cartService = {
             selected_combination: productData.selected_combination
           })
         }, {
+          params: at(),
           headers: {
             Authorization: `Bearer ${token}`
           }
@@ -105,6 +110,7 @@ export const cartService = {
       // User is logged in, use API
       try {
         const response = await api.put(`/v1/shop/cart/items/${id}`, { quantity }, {
+          params: at(),
           headers: {
             Authorization: `Bearer ${token}`
           }
@@ -188,6 +194,7 @@ export const cartService = {
       // User is logged in, fetch from API
       try {
         const response = await api.get('/v1/shop/cart', {
+          params: at(),
           headers: {
             Authorization: `Bearer ${token}`
           }
@@ -253,7 +260,7 @@ export const cartService = {
     const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
     try {
       if (token) {
-        const res = await api.post(`/v1/shop/cart/items/${id}/${saved ? 'save' : 'move'}`, {});
+        const res = await api.post(`/v1/shop/cart/items/${id}/${saved ? 'save' : 'move'}`, {}, { params: at() });
         if (res.data?.success === false) return { success: false, message: res.data.message };
       } else {
         await updateCartItem(id, { saveForLater: Boolean(saved) });
@@ -262,6 +269,34 @@ export const cartService = {
       return { success: true };
     } catch (error) {
       return { success: false, message: error.response?.data?.message || (saved ? 'Could not save it for later' : 'Could not move it to your cart') };
+    }
+  },
+
+  /** Several items saved at once; '' or why one could not be. */
+  saveAllForLater: async (ids) => {
+    for (const id of ids) {
+      const res = await cartService.setSavedForLater(id, true);
+      if (!res.success) return res.message;
+    }
+    return '';
+  },
+
+  /** Every saved item back in the cart. `left`: how many stay saved because they can't be bought now. */
+  moveAllToCart: async (ids) => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
+    try {
+      let left = 0;
+      if (token) {
+        const res = await api.post('/v1/shop/cart/saved/move', {}, { params: at() });
+        if (res.data?.success === false) return { success: false, message: res.data.message };
+        left = Number(res.data?.data?.left) || 0;
+      } else {
+        for (const id of ids) await updateCartItem(id, { saveForLater: false });
+      }
+      dispatchCartUpdateEvent();
+      return { success: true, left };
+    } catch (error) {
+      return { success: false, message: error.response?.data?.message || 'Could not move them to your cart' };
     }
   },
 }; 

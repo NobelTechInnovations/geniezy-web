@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { billLines, cancelRefundText, paymentLabel, paymentState, placedMoney, refundMethodText, refundTo, stoppedMoney } from '../app/shared/payment.js';
+import { billLines, cancelRefundText, payLater, paymentLabel, paymentState, placedMoney, refundMethodText, refundTo, stoppedMoney, waitsForPayment } from '../app/shared/payment.js';
 
 const order = (over = {}) => ({ status: 'confirmed', final_amount: 450, payment: { method: 'cod', status: 'pending' }, ...over });
 const cod = order();
@@ -16,6 +16,12 @@ test('how an order is paid', () => {
   assert.equal(paymentLabel(online), 'Online payment');
   assert.equal(paymentLabel(onlinePart), 'Oykloom balance and online payment');
   assert.equal(paymentLabel(balance), 'Oykloom balance');
+});
+
+test('an online order that isn’t paid yet is waiting for payment, not placed', () => {
+  assert.equal(waitsForPayment(unpaid), true);
+  assert.equal(waitsForPayment(order({ status: 'payment_failed', payment: { method: 'payu', status: 'failed' } })), false);
+  for (const o of [cod, online, onlinePart, balance, order({ status: 'pending' })]) assert.equal(waitsForPayment(o), false);
 });
 
 test('where the payment stands', () => {
@@ -77,4 +83,10 @@ test('the order placed page says how the whole checkout is paid', () => {
 test('a shop that stopped its part is not asked to be paid', () => {
   assert.equal(placedMoney([cod, order({ status: 'rejected' })]).text, 'Cash on delivery: pay ₹450 when your order arrives.');
   assert.equal(placedMoney([order({ status: 'payment_failed', payment: { method: 'payu', status: 'failed' } })]), null);
+});
+
+test('paying later: orders placed together are one payment, and the buyer sees how much before the payment page', () => {
+  assert.deepEqual(payLater({ ...unpaid, pay: { amount: 1396, orders: 3 } }), { button: 'Pay ₹1,396', note: 'You placed 3 orders together. One payment of ₹1,396 covers them all.' });
+  assert.deepEqual(payLater({ ...unpaid, pay: { amount: 450, orders: 1 } }), { button: 'Pay ₹450', note: '' });
+  assert.deepEqual(payLater(unpaid), { button: 'Pay now', note: '' });
 });

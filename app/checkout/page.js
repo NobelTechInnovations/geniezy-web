@@ -16,6 +16,9 @@ import { deviceStorage, savedRef } from "../shared/referral";
 import { billOf, orderBody } from "./bill";
 import { payRows, pickedRow } from "./ways";
 import CheckoutOffers from "./CheckoutOffers";
+import { blockedText, notesOf, shipments } from "../services/cart/cartNotes";
+import { cartStop } from "../shared/control";
+import useSiteInfo, { refreshSiteInfo } from "../hooks/useSiteInfo";
 
 const PAYMENT_PROBLEM = {
   failed: 'Your payment didn’t go through. Nothing was charged for this order, and your cart is still here — try again.',
@@ -38,12 +41,40 @@ function Step({ title, action, children }) {
   );
 }
 
+/** One item of the order. The cart's answer keeps the product in productDetails. */
+function Item({ item }) {
+  const product = item.productDetails || {};
+  const seller = product.seller?.business_name;
+  return (
+    <div className="flex items-start gap-4 border-t border-gray-200 py-3 first:border-t-0">
+      <div className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-sm border border-gray-200 bg-white">
+        <S3Image src={product.thumbnail || ''} alt="" className="h-full w-full p-1" objectFit="contain" imgClassName="mix-blend-multiply" />
+      </div>
+      <div className="min-w-0 flex-1">
+        <h3 className="line-clamp-2 text-[15px] text-gray-900">{product.title || 'Product'}</h3>
+        <p className="mt-1 text-[13px] text-gray-700">{formatIndianPrice(item.price ?? 0)} × {item.quantity ?? 1}</p>
+        {seller && <p className="mt-0.5 text-[12px] text-gray-600">Sold by {seller}</p>}
+        {notesOf(asLine(item)).map((n) => (
+          <p key={n.text} className={`mt-1 text-[13px] font-medium ${n.tone === 'bad' ? 'text-red-700' : 'text-gray-900'}`}>{n.text}</p>
+        ))}
+      </div>
+      <div className="w-24 text-right text-[15px] font-semibold text-gray-900 sm:w-28">{formatIndianPrice((item.price ?? 0) * (item.quantity ?? 1))}</div>
+    </div>
+  );
+}
+
+const asLine = (item) => ({
+  name: item.productDetails?.title || 'this item', price: Number(item.price) || 0, quantity: item.quantity ?? 1,
+  stock: item.stock ?? null, priceWas: Number(item.price_was) || null, problem: item.problem || null,
+});
+
 const linkClass = 'text-gray-900 underline underline-offset-2 hover:no-underline';
 
 const addressLine = (a) => [a.address, a.landmark, a.city, a.state, a.pincode].filter(Boolean).join(', ');
 
 export default function CheckoutPage() {
   const { checkoutData, addressData, setAddressData } = useContext(CheckoutContext);
+  const control = useSiteInfo()?.control;
   const addresses = addressData?.addresses || [];
   const [selectedAddress, setSelectedAddress] = useState(
     addresses.find((addr) => addr.isDefault) || addresses[0] || null
@@ -65,8 +96,9 @@ export default function CheckoutPage() {
 
   // Delivery depends on the address (same-day from a nearby store, otherwise
   // standard by weight), so the fees are fetched again for the chosen address.
-  const [quote, setQuote] = useState(null);
+  const [quote, setQuote] = useState(null); // { cart, items } for the chosen address
   const [quoting, setQuoting] = useState(false);
+  const [quoteFailed, setQuoteFailed] = useState(false);
   const [tries, setTries] = useState(0); // counts up to work the bill out again
   const addressId = selectedAddress?._id || null;
   useEffect(() => {
@@ -75,8 +107,8 @@ export default function CheckoutPage() {
     setQuoting(true);
     const token = localStorage.getItem('geniezy_token');
     api.get('/v1/shop/cart/checkout', { params: { address_id: addressId }, headers: { Authorization: `Bearer ${token}` } })
-      .then((r) => { if (alive) setQuote(r.data?.data?.cart || null); })
-      .catch(() => { if (alive) setQuote(null); })
+      .then((r) => { if (alive) { setQuote(r.data?.data?.cart ? r.data.data : null); setQuoteFailed(!r.data?.data?.cart); } })
+      .catch(() => { if (alive) { setQuote(null); setQuoteFailed(true); } })
       .finally(() => { if (alive) setQuoting(false); });
     return () => { alive = false; };
   }, [addressId, tries]);
@@ -114,10 +146,15 @@ export default function CheckoutPage() {
     return { cart, items };
   }, [checkoutData]);
 
-  const items = normalized.items || [];
-  const cart = { ...(normalized.cart || {}), ...(quote || {}) };
+  const items = quote?.items || normalized.items || [];
+  const cart = { ...(normalized.cart || {}), ...(quote?.cart || {}) };
   const deliveryLines = Array.isArray(cart.delivery_quote) ? cart.delivery_quote : [];
-  const itemCount = cart.total_items ?? cart.totalItems ?? items.length;
+  const { parts, rest } = shipments(items, deliveryLines);
+  // Ordering closed by staff, an item that sold out, or fewer are left.
+  const stop = cartStop(control, items.map((i) => i.product_id), deliveryLines);
+  const blocked = stop?.text || (quoting ? '' : blockedText(items.map(asLine)));
+  const why = blocked && <>{blocked} {(!stop || stop.partly) && <Link href="/cart" className="font-semibold underline">Change your cart</Link>}</>;
+  const itemCount = items.reduce((n, i) => n + (Number(i.quantity) || 1), 0); // pieces, as in the cart
   const bill = billOf({ cart, extras, codMax: methods?.cod_max });
   const { subtotal, platformFee, handlingFee, deliveryFee, discount, toPay, nothingToPay } = bill;
   const rows = methods ? payRows({ methods, bill }) : [];
@@ -127,7 +164,7 @@ export default function CheckoutPage() {
 
   // Not while the amounts are still being worked out: the buyer agrees to the bill on the screen.
   const working = quoting || checking;
-  const ready = !placingOrder && !working && selectedAddress && !addingAddress && items.length > 0 && (picked || nothingToPay);
+  const ready = !placingOrder && !working && !quoteFailed && !blocked && selectedAddress && !addingAddress && items.length > 0 && (picked || nothingToPay);
   const online = Boolean(picked) && picked.id !== 'cod' && !nothingToPay;
   const buttonText = online ? `Pay ${formatIndianPrice(toPay)}` : 'Place order';
 
@@ -161,6 +198,7 @@ export default function CheckoutPage() {
       setError(err.message || 'We couldn’t place your order. Please try again.');
       setPlacingOrder(false);
       setTries((n) => n + 1); // the bill may be what changed
+      refreshSiteInfo(); // or ordering closed meanwhile
     }
   };
 
@@ -197,8 +235,8 @@ export default function CheckoutPage() {
           ) : selectedAddress ? (
             <div className="text-sm text-gray-700">
               <p className="font-medium">
-                {addressData?.name || 'Deliver here'}
-                {addressData?.phone && <span className="text-gray-500 font-normal">, {addressData.phone}</span>}
+                {selectedAddress.name || addressData?.name || 'Deliver here'}
+                {(selectedAddress.phone || addressData?.phone) && <span className="text-gray-500 font-normal">, {selectedAddress.phone || addressData.phone}</span>}
                 <span className="ml-2 align-middle border border-gray-300 text-[12px] px-1.5 rounded-sm">{(selectedAddress.addressType || 'home').replace(/^./, (c) => c.toUpperCase())}</span>
               </p>
               <p className="text-gray-600 mt-1">{addressLine(selectedAddress)}</p>
@@ -234,6 +272,7 @@ export default function CheckoutPage() {
                       {(address.addressType || 'home').replace(/^./, (c) => c.toUpperCase())}{address.isDefault ? ' (default)' : ''}
                     </span>
                     <span className="block text-sm text-gray-700">{addressLine(address)}</span>
+                    {address.name && <span className="block text-xs text-gray-600">{address.name} receives it{address.phone && `, ${address.phone}`}</span>}
                   </button>
                 );
               })}
@@ -296,42 +335,34 @@ export default function CheckoutPage() {
 
         {/* 4. Items */}
         <Step title={`${showOffers ? 4 : 3}. Review items`}>
-          <p className="mb-2 text-[13px] text-gray-600">
-            Items from shops that deliver to your address arrive the same day; the rest come by standard delivery.
-            Your order confirmation shows which is which.
-          </p>
-
           {items.length === 0 && (
             <div className="text-sm text-gray-600">No items in the cart</div>
           )}
 
-          {items.map((item, index) => {
-            const product = item.productDetails || {};
-            const thumbnail = product.thumbnail || product.image || product.images?.[0] || '';
-            const title = product.title || product.product_name || product.name || 'Product';
-            const seller = product?.seller?.business_name || product?.seller?.businessName;
-
-            return (
-              <div key={`${product.gspin || index}-${item.sku || ''}`} className="flex gap-4 items-start border-t border-gray-200 py-3 first-of-type:border-t-0">
-                <div className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-sm border border-gray-200 bg-white">
-                  <S3Image src={thumbnail} alt="" className="h-full w-full p-1" objectFit="contain" imgClassName="mix-blend-multiply" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-[15px] text-gray-900 line-clamp-2">{title}</h3>
-                  <p className="text-[13px] text-gray-700 mt-1">{formatIndianPrice(item.price ?? product.price ?? 0)} × {item.quantity ?? 1}</p>
-                  {seller && <p className="text-[12px] text-gray-600 mt-0.5">Sold by {seller}</p>}
-                </div>
-                <div className="w-24 sm:w-28 text-right">
-                  <div className="text-[15px] font-semibold text-gray-900">{formatIndianPrice(item.total ?? (item.price * (item.quantity ?? 1)))}</div>
-                </div>
-              </div>
-            );
-          })}
+          {parts.map((p) => (
+            <div key={p.key} className="mb-4 last:mb-0">
+              <p className="flex justify-between gap-3 border-b border-gray-300 pb-1.5 text-sm font-semibold text-gray-900">
+                <span>{p.title}</span>
+                <span>{p.fee ? formatIndianPrice(p.fee) : 'Free delivery'}</span>
+              </p>
+              {p.items.map((item, i) => <Item key={item.id || i} item={item} />)}
+            </div>
+          ))}
+          {rest.map((item, i) => <Item key={item.id || i} item={item} />)}
         </Step>
       </div>
 
       {/* Order summary */}
       <aside className="w-full shrink-0 rounded-sm border border-gray-300 bg-white p-4 lg:sticky lg:top-4 lg:w-[340px]">
+        {blocked && (
+          <p role="status" className={`mb-3 rounded-sm border px-3 py-2 text-[13px] ${stop ? 'border-amber-300 bg-amber-50 text-amber-900' : 'border-red-300 bg-red-50 text-red-800'}`}>{why}</p>
+        )}
+        {quoteFailed && (
+          <p role="alert" className="mb-3 flex flex-wrap items-center justify-between gap-x-3 rounded-sm border border-red-300 bg-red-50 px-3 text-[13px] text-red-800">
+            Couldn’t work out the bill.
+            <button type="button" onClick={() => setTries((n) => n + 1)} disabled={quoting} className="min-h-11 font-semibold underline">Try again</button>
+          </p>
+        )}
         <button
           type="button"
           className="btn min-h-12 w-full py-2 text-base"
@@ -414,8 +445,9 @@ export default function CheckoutPage() {
       </aside>
 
       {/* Phones: total and the place-order button stay in reach */}
-      <div className="h-20 w-full lg:hidden" aria-hidden="true" />
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-300 px-4 py-3 flex items-center justify-between gap-3">
+      <div className={`w-full lg:hidden ${error || blocked ? 'h-32' : 'h-20'}`} aria-hidden="true" />
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-gray-300 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        {(error || blocked) && <p className={`w-full text-[13px] leading-snug ${!error && stop ? 'text-amber-900' : 'text-red-800'}`}>{error || why}</p>}
         <div>
           <p className="text-[11px] text-gray-500">To pay</p>
           <p className="text-base font-semibold text-gray-900">{working ? '…' : formatIndianPrice(toPay)}</p>

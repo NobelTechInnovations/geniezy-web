@@ -2,30 +2,35 @@
 
 import { useRef, useState } from 'react';
 import { LocateFixed } from 'lucide-react';
-import api from '../redux/services/apiService';
+import { accountApi } from '../redux/services/apiService';
 import { locateBuyer, placeOfPincode } from '../services/deliveryLocation';
 
-const EMPTY = { address: '', landmark: '', city: '', state: '', pincode: '', addressType: 'home', isDefault: true };
+const EMPTY = { address: '', landmark: '', city: '', state: '', pincode: '', addressType: 'home', isDefault: true, name: '', phone: '' };
+const digits = (v) => String(v).replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '').slice(0, 12);
 
 const inputClass = 'field px-3 py-2 text-sm';
 
 /**
- * New delivery address. "Use my current location" fills it in and keeps the
- * exact point; a pincode fills in the city and state. Saves to the buyer's
- * account (the server checks the point, or finds the address on the map: that
- * decides same-day vs standard delivery) and hands it back through onSaved.
+ * New delivery address, or a saved one to change (old). "Use my current
+ * location" fills it in and keeps the exact point; a pincode fills in the city
+ * and state. Saves to the buyer's account (the server checks the point, or
+ * finds the address on the map: that decides same-day vs standard delivery)
+ * and hands it back through onSaved.
  *   near  the place chosen in the header: its city, state and pincode are the
  *         starting point of a first address
  */
-export default function AddressForm({ onSaved, onCancel, makeDefault = true, near = null }) {
+export default function AddressForm({ onSaved, onCancel, makeDefault = true, near = null, old = null }) {
   const start = near?.pincode && near.city ? { city: near.city, state: near.state || '', pincode: near.pincode } : null;
-  const [form, setForm] = useState({ ...EMPTY, isDefault: makeDefault, ...start });
+  const [form, setForm] = useState(() => (old
+    ? Object.fromEntries(Object.keys(EMPTY).map((k) => [k, old[k] ?? EMPTY[k]]))
+    : { ...EMPTY, isDefault: makeDefault, ...start }));
+  const [other, setOther] = useState(Boolean(old?.name || old?.phone)); // someone else receives it
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [locating, setLocating] = useState(false);
   const [note, setNote] = useState(start ? 'City and pincode are from your delivery location. Change them if this order goes somewhere else.' : '');
   const [point, setPoint] = useState(null); // from the device, for this pincode only
-  const lastPin = useRef(start?.pincode || '');
+  const lastPin = useRef(old?.pincode || start?.pincode || '');
 
   const locate = async () => {
     setLocating(true);
@@ -72,21 +77,23 @@ export default function AddressForm({ onSaved, onCancel, makeDefault = true, nea
       setError('Enter a 6-digit pincode.');
       return;
     }
+    if (other && (form.name.trim().length < 2 || !/^[6-9]\d{9}$/.test(form.phone))) {
+      setError('Enter the name and the 10-digit mobile number of the person who receives it.');
+      return;
+    }
     setSaving(true);
     try {
-      const token = localStorage.getItem('geniezy_token');
-      const response = await api.post(
-        '/v1/shop/auth/add-address',
-        {
-          ...form,
-          pincode: form.pincode.trim(),
-          country: 'India',
-          ...(point && { latitude: point.latitude, longitude: point.longitude }),
-        },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-      if (!response.data?.success) throw new Error(response.data?.message);
-      onSaved(response.data.data);
+      // The place on the map stays as it was saved, unless the address moved to another pincode.
+      const was = old?.location?.coordinates;
+      const at = point || (was && form.pincode.trim() === old.pincode ? { latitude: was[1], longitude: was[0] } : null);
+      onSaved(await accountApi.saveAddress({
+        ...form,
+        pincode: form.pincode.trim(),
+        country: 'India',
+        name: other ? form.name.trim() : '',
+        phone: other ? form.phone : '',
+        ...(at && { latitude: at.latitude, longitude: at.longitude }),
+      }, old?._id));
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'We couldn’t save this address. Try again.');
     } finally {
@@ -151,6 +158,23 @@ export default function AddressForm({ onSaved, onCancel, makeDefault = true, nea
           Use as my default address
         </label>
       </div>
+      <label className="flex items-center gap-2 text-[13px] text-gray-700">
+        <input type="checkbox" checked={other} onChange={(e) => { setOther(e.target.checked); if (e.target.checked && !old) setForm((f) => ({ ...f, isDefault: false })); }} className="check-premium" />
+        Someone else receives it there
+      </label>
+      {other && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div>
+            <label htmlFor="addr-name" className="mb-1 block text-[13px] font-medium text-gray-800">Their name</label>
+            <input id="addr-name" value={form.name} onChange={set('name')} maxLength={60} className={inputClass} autoComplete="off" />
+          </div>
+          <div>
+            <label htmlFor="addr-phone" className="mb-1 block text-[13px] font-medium text-gray-800">Their mobile number</label>
+            <input id="addr-phone" inputMode="tel" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: digits(e.target.value) }))} className={inputClass} autoComplete="off" />
+          </div>
+          <p className="text-xs text-gray-600 sm:col-span-2">The delivery partner calls them, not you.</p>
+        </div>
+      )}
       <div className="flex gap-2 pt-1">
         <button type="submit" disabled={saving} className="btn h-10 px-6 text-sm">
           {saving ? 'Saving…' : 'Save address'}

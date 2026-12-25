@@ -5,10 +5,14 @@ import { usePathname } from "next/navigation";
 import Header from "./components/layout/Header";
 import Footer from "./components/layout/Footer";
 import MobileBottomNav from "./components/layout/MobileBottomNav";
+import NoticeBar from "./components/layout/NoticeBar";
+import ClosedShop from "./components/layout/ClosedShop";
 import NavigationProgress from "./components/common/NavigationProgress";
 import AffiliateLink from "./components/common/AffiliateLink";
 import CookieBanner from "./components/legal/CookieBanner";
 import SponsoredSpace from "./components/ads/SponsoredSpace";
+import useSiteInfo, { useFreshSiteInfo } from "./hooks/useSiteInfo";
+import { closedIn, staysOpen } from "./shared/control";
 
 // Shopping pages end with a sponsored space above the footer; a buyer's own
 // pages (account, orders, returns, complaints) and the policies carry no ads.
@@ -16,10 +20,15 @@ const SHOPPING = /^\/($|search|gc\/|gspin\/|categories|delivery-now|cart|wishlis
 
 export default function LayoutWrapper({ children }) {
   const pathname = usePathname();
-  const hasCustomLayout = pathname.startsWith("/login") || pathname.startsWith("/checkout");
+  useFreshSiteInfo();
+  // Staff closed the whole shop (Admin ▸ App & website): only their message, and what orders on their way need.
+  const closed = closedIn(useSiteInfo()?.control, "all");
+  const shut = closed && !staysOpen(pathname);
+  const hasCustomLayout = shut || pathname.startsWith("/login") || pathname.startsWith("/checkout");
 
   return (
-    <div className="flex flex-col min-h-screen">
+    // Room for the phone's bottom menu after the footer, so nothing ends behind it.
+    <div className={`flex min-h-screen flex-col ${hasCustomLayout ? '' : 'pb-14 md:pb-0'}`}>
       {/* Navigation progress bar — uses useSearchParams inside so it must be
           wrapped in Suspense (Next.js App Router requirement). Sits at the top
           of the rendering tree so it's always visible regardless of layout. */}
@@ -27,12 +36,10 @@ export default function LayoutWrapper({ children }) {
         <NavigationProgress />
       </Suspense>
 
+      {!hasCustomLayout && <NoticeBar />}
       {!hasCustomLayout && <Header />}
-      {/* pb only applies below md, matching MobileBottomNav's own md:hidden,
-          so the fixed bar never overlaps page content on small screens and
-          nothing changes at tablet/desktop widths. */}
-      <main className={`flex-grow ${!hasCustomLayout ? 'pb-14 md:pb-0' : ''}`}>{children}</main>
-      {SHOPPING.test(pathname) && (
+      <main className="flex-grow">{shut ? <ClosedShop text={closed.text} /> : children}</main>
+      {!shut && SHOPPING.test(pathname) && (
         <div className="bg-canvas">
           <SponsoredSpace key={pathname} space="footer" className="px-3 pb-8 sm:px-4 lg:px-6" />
         </div>

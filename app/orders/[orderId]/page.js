@@ -6,8 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FiChevronLeft, FiPackage, FiMapPin, FiCreditCard, FiHelpCircle, FiRotateCcw, FiXCircle, FiMessageSquare } from "react-icons/fi";
 import { orderApi } from "@/app/redux/services/apiService";
-import { DOOR_STATUSES, ORDER_STEPS, DELIVERY_TYPE, DeliveryBadge, stoppedHelp, isStopped, orderNow, rupees, statusLabel, stepIndex, shortDate, dateTime } from "@/app/shared/orderStatus";
-import { billLines, paymentLabel, paymentState } from "@/app/shared/payment";
+import { DOOR_STATUSES, ORDER_STEPS, DELIVERY_TYPE, DeliveryBadge, stoppedHelp, isStopped, orderNow, rupees, statusLabel, stepIndex, shortDate, dateTime, waitsForPayment } from "@/app/shared/orderStatus";
+import { billLines, payLater, paymentLabel, paymentState } from "@/app/shared/payment";
 import { TrackingPanel, CancellationPanel, ReturnPanel, RefundPanels, DoorCodesPanel } from "@/app/components/orders/OrderPanels";
 import CancelOrderDialog from "@/app/components/orders/CancelOrderDialog";
 import ReturnRequestDialog from "@/app/components/orders/ReturnRequestDialog";
@@ -15,6 +15,7 @@ import KeepItemDialog from "@/app/components/orders/KeepItemDialog";
 import { useToast } from "@/app/components/ui/Toast";
 import { returnIsLive } from "@/app/shared/returns";
 import { loginUrl } from "@/app/services/session";
+import { OrderService } from "@/app/services/cart/orderPlaceService";
 
 const pill = "min-h-11 px-5 text-sm";
 
@@ -28,6 +29,7 @@ export default function OrderDetailPage({ params }) {
   const [error, setError] = useState(null);
   const [options, setOptions] = useState(null);
   const [dialog, setDialog] = useState(null); // 'cancel' | 'return' | 'keep'
+  const [paying, setPaying] = useState(false);
 
   useEffect(() => {
     const token = typeof window !== "undefined" ? localStorage.getItem("geniezy_token") : null;
@@ -127,6 +129,18 @@ export default function OrderDetailPage({ params }) {
     window.history.replaceState(null, "", `/orders/${order._id}`);
   };
 
+  // The payment that was not finished, started again. Paid or closed meanwhile: the order shows how it is now.
+  const payNow = async () => {
+    setPaying(true);
+    try {
+      OrderService.goToGateway(await OrderService.payuStart(order.order_group_id));
+    } catch (err) {
+      showToast(err.message, "error");
+      setPaying(false);
+      orderApi.getOrderDetail(orderId).then((r) => r?.success && setOrder(r.data)).catch(() => { /* the page stays as it is */ });
+    }
+  };
+
   return (
     <main className="bg-canvas min-h-screen">
       <div className="container mx-auto max-w-5xl px-4 py-6">
@@ -169,6 +183,19 @@ export default function OrderDetailPage({ params }) {
                 </span>
                 {stoppedHelp(order) && <p className="text-sm text-gray-500 mt-2">{stoppedHelp(order)}</p>}
               </div>
+            ) : waitsForPayment(order) ? (
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <span className={`inline-block text-sm font-semibold px-3 py-1 rounded-full ${orderNow(order).tone}`}>{orderNow(order).label}</span>
+                  <p className="mt-2 max-w-xl text-sm text-gray-600">Your order goes to the shop once it’s paid. If it isn’t paid within about half an hour it closes by itself, and nothing is charged.</p>
+                  {payLater(order).note && <p className="mt-1 max-w-xl text-sm font-medium text-gray-900">{payLater(order).note}</p>}
+                </div>
+                {actions.can_pay && (
+                  <button type="button" onClick={payNow} disabled={paying} className={`btn ${pill} shrink-0`}>
+                    <FiCreditCard aria-hidden="true" /> {paying ? "Opening…" : payLater(order).button}
+                  </button>
+                )}
+              </div>
             ) : (
               <ol className="flex items-center" aria-label="Order progress">
                 {ORDER_STEPS.map((step, idx) => (
@@ -200,7 +227,7 @@ export default function OrderDetailPage({ params }) {
                 ))}
               </ol>
             )}
-            {!isStopped(order.status) && stepIdx < 4 && (
+            {!isStopped(order.status) && !waitsForPayment(order) && stepIdx < 4 && (
               <p className="mt-4 text-sm text-gray-600">
                 Now: <span className="font-medium text-gray-900">{orderNow(order).label}</span>
               </p>

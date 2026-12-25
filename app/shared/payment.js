@@ -16,6 +16,16 @@ export const isStopped = (status) => ['rejected', 'cancelled', 'failed', 'rto_re
 const methodOf = (order) => order?.payment?.method || 'cod';
 const isPaid = (order) => PAID.includes(order?.payment?.status);
 
+/** Placed, but the online payment was never finished: the shop doesn't have it yet. It closes by itself after about half an hour. */
+export const waitsForPayment = (order) => order?.status === 'pending' && order.payment?.method === 'payu' && order.payment.status === 'awaiting_payment';
+
+/** "Pay now" on such an order. All that was ordered together is one payment (order.pay), so it says how much. */
+export function payLater(order) {
+  const { amount, orders } = order?.pay || {};
+  if (!amount) return { button: 'Pay now', note: '' };
+  return { button: `Pay ${rupees(amount)}`, note: orders > 1 ? `You placed ${orders} orders together. One payment of ${rupees(amount)} covers them all.` : '' };
+}
+
 /** What the Oykloom balance paid, and the rest (cash or online). */
 function split(order) {
   const p = order?.payment || {};

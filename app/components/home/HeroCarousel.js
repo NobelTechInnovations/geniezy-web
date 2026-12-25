@@ -13,7 +13,9 @@ const INTERVAL_MS = 6000;
 // Hero height, and the band of it that stays clear of the first row of cards:
 // on large screens page.js pulls the cards up by 160px (lg:-mt-40), so
 // 400 - 160 = 240. Text, photos and dots all live inside the band.
+// Without cards over it (alone) it ends just below the band.
 const HEIGHT = 'h-[200px] sm:h-[260px] lg:h-[400px]';
+const HEIGHT_ALONE = 'h-[200px] sm:h-[260px]';
 const BAND = 'h-[164px] sm:h-[220px] lg:h-[240px]';
 
 /** Category page with the slide's offer applied (price cap or sort). */
@@ -91,7 +93,8 @@ function Slide({ slide, index, count, onOpen }) {
  * desktop; it advances every 6 s unless hovered, focused, paused or the
  * buyer prefers reduced motion.
  */
-export default function HeroCarousel({ slides = [], loading = false, onOpen }) {
+export default function HeroCarousel({ slides = [], loading = false, alone = false, onOpen }) {
+  const height = alone ? HEIGHT_ALONE : HEIGHT;
   const track = useRef(null);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -133,12 +136,12 @@ export default function HeroCarousel({ slides = [], loading = false, onOpen }) {
   }, [index, count, paused, held, reduced, go]);
 
   if (loading) {
-    return <div className={`${HEIGHT} w-full animate-pulse bg-gray-200`} aria-hidden="true" />;
+    return <div className={`${height} w-full animate-pulse bg-gray-200`} aria-hidden="true" />;
   }
 
   if (!count) {
     return (
-      <div className={`relative ${HEIGHT} w-full overflow-hidden ${DEEP_TONES[0]}`}>
+      <div className={`relative ${height} w-full overflow-hidden ${DEEP_TONES[0]}`}>
         <div className={`relative flex flex-col items-start justify-center px-5 text-white sm:px-10 lg:px-20 ${BAND}`}>
           <p className="mt-1.5 text-[26px] font-bold leading-tight tracking-tight sm:text-4xl lg:text-5xl">Shop every department</p>
           <Link href="/categories" className="mt-4 inline-flex h-10 items-center gap-1.5 rounded-[10px] bg-lime px-5 text-sm font-semibold text-gray-900 hover:bg-white">
@@ -165,7 +168,7 @@ export default function HeroCarousel({ slides = [], loading = false, onOpen }) {
       <div
         ref={track}
         aria-live={paused || held ? 'polite' : 'off'}
-        className={`flex ${HEIGHT} snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
+        className={`flex ${height} snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`}
       >
         {slides.map((slide, i) => <Slide key={slide.key} slide={slide} index={i} count={count} onOpen={onOpen} />)}
       </div>

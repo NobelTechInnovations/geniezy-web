@@ -6,6 +6,7 @@ import S3Image from '@/app/shared/utils/S3Image';
 import { getProductRoute } from '../shared/utils/getProductRoute';
 import { cartService } from '@/app/services/cart/cartService';
 import { unitPrice } from '@/app/services/cart/cartLines';
+import { blockedText, mostOf, notesOf, savingOf } from '@/app/services/cart/cartNotes';
 import { formatIndianPrice } from '../shared/utils/priceFormat';
 import RecommendationRail from '../components/common/RecommendationRail';
 import ProductRow from '../components/common/products/ProductRow';
@@ -15,8 +16,10 @@ import { getAnonymousId } from '../services/browsingHistory/anonymousId';
 import Skeleton from '../components/ui/Skeleton';
 import { useToast } from '../components/ui/Toast';
 import { currentToken, loginUrl } from '../services/session';
+import { cartStop } from '../shared/control';
+import useSiteInfo from '../hooks/useSiteInfo';
 
-const MAX_QTY = 10;
+const NOTE_TONE = { bad: 'text-red-700', warn: 'text-amber-800', good: 'text-brand' };
 
 /** Sponsored products from the categories in the cart: real seller campaigns, nothing when none run. */
 function CartSponsored({ productIds }) {
@@ -57,7 +60,10 @@ function fromApi(raw) {
     options: optionPairs(raw.additional),
     seller: raw.seller_name || '',
     saved: Boolean(raw.saveForLater),
-    gone: raw.on_sale === false, // taken down since it was added
+    stock: raw.stock ?? null,
+    mrp: Number(raw.mrp) || null,
+    priceWas: Number(raw.price_was) || null, // what it cost when it was added
+    problem: raw.problem || (raw.on_sale === false ? 'gone' : null), // why it can't be ordered as it is
   };
 }
 
@@ -79,6 +85,10 @@ function fromDevice(raw) {
     options: extra ? Object.entries(extra).map(([k, v]) => [k, v?.value ?? v]).filter(([, v]) => v != null && v !== '') : [],
     seller: '',
     saved: Boolean(raw.saveForLater),
+    stock: null, // this device only knows what was added
+    mrp: null,
+    priceWas: null,
+    problem: null,
   };
 }
 
@@ -100,8 +110,13 @@ function Photo({ line, size }) {
   );
 }
 
+function Notes({ line }) {
+  return notesOf(line).map((n) => <p key={n.text} className={`mt-1 text-[13px] font-medium ${NOTE_TONE[n.tone]}`}>{n.text}</p>);
+}
+
 export default function CartPage() {
   const showToast = useToast();
+  const control = useSiteInfo()?.control;
   const [signedIn, setSignedIn] = useState(false);
   const [state, setState] = useState({ loading: true, error: '', lines: [], cart: null });
   const [busy, setBusy] = useState({}); // line id → what it's doing
@@ -143,7 +158,7 @@ export default function CartPage() {
   };
 
   const setQty = (line, qty) => {
-    const quantity = Math.min(MAX_QTY, Math.max(1, qty));
+    const quantity = Math.min(mostOf(line), Math.max(1, qty));
     if (quantity === line.quantity) return;
     setState((s) => ({ ...s, lines: s.lines.map((l) => (l.id === line.id ? { ...l, quantity } : l)) }));
     run(line, 'qty', () => cartService.updateQuantity(line.id, quantity), 'Could not change the quantity');
@@ -158,6 +173,15 @@ export default function CartPage() {
       if (res.success) showToast(saved ? 'Saved for later' : 'Moved to cart');
       return res;
     }, saved ? 'Could not save it for later' : 'Could not move it to your cart');
+
+  const [movingAll, setMovingAll] = useState(false);
+  const moveAll = async (list) => {
+    setMovingAll(true);
+    const res = await cartService.moveAllToCart(list.map((l) => l.id));
+    if (!res.success) showToast(res.message, 'error');
+    else showToast(res.left ? `Moved to cart. ${itemsWord(res.left)} can’t be bought right now.` : 'Moved to cart');
+    setMovingAll(false);
+  };
 
   const { loading, error, lines, cart } = state;
   const active = lines.filter((l) => !l.saved);
@@ -175,8 +199,21 @@ export default function CartPage() {
     : null;
   const total = subtotal + (fees ? fees.reduce((n, [, v]) => n + v, 0) : 0);
   const buyHref = signedIn ? '/checkout' : loginUrl('/checkout');
-  const goneCount = active.filter((l) => l.gone).length;
-  const blocked = goneCount ? `${itemsWord(goneCount)} in your cart ${goneCount === 1 ? 'is' : 'are'} not on sale any more. Delete ${goneCount === 1 ? 'it' : 'them'} to go on.` : '';
+  const saving = active.reduce((n, l) => n + savingOf(l), 0);
+  const canMove = saved.filter((l) => !['gone', 'out_of_stock'].includes(l.problem));
+  // Staff closed ordering, or only same-day delivery: then what comes by courier can still go.
+  const stop = cartStop(control, active.map((l) => l.productId), cart?.delivery_quote);
+  const blocked = stop?.text || blockedText(active);
+  const [waiting, setWaiting] = useState(false);
+  const orderRest = async () => {
+    setWaiting(true);
+    const failed = await cartService.saveAllForLater(active.filter((l) => stop.waits.includes(l.productId)).map((l) => l.id));
+    if (failed) showToast(failed, 'error');
+    setWaiting(false);
+  };
+  const rest = stop?.partly && (
+    <button type="button" onClick={orderRest} disabled={waiting} className="btn-plain h-10 px-4 text-sm">{waiting ? 'Moving…' : 'Order the rest now'}</button>
+  );
 
   if (loading) {
     return (
@@ -207,7 +244,7 @@ export default function CartPage() {
   }
 
   return (
-    <main className="min-h-screen bg-canvas px-3 pb-28 pt-4 sm:px-4 md:pb-10 md:pt-6">
+    <main className="min-h-screen bg-canvas px-3 pt-4 sm:px-4 md:pb-10 md:pt-6">
       <div className="mx-auto flex max-w-7xl flex-col items-start gap-4 lg:flex-row lg:gap-5">
         <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
           {/* ── Shopping cart ─────────────────────────────────────────── */}
@@ -252,7 +289,8 @@ export default function CartPage() {
                             <p className="line-clamp-2 text-[16px] leading-snug text-gray-900">{plainName(line)}</p>
                           )}
                           {line.seller && <p className="mt-0.5 text-[12px] text-gray-600">Sold by {line.seller}</p>}
-                          {line.gone && <p className="mt-1 text-[13px] font-medium text-red-700">Not on sale any more. Delete it to buy the rest.</p>}
+                          {stop?.partly && stop.waits.includes(line.productId) && <p className={`mt-1 text-[13px] font-medium ${NOTE_TONE.warn}`}>Same-day delivery is closed right now</p>}
+                          <Notes line={line} />
                           {line.options.length > 0 && (
                             <p className="mt-1 text-[13px] text-gray-800">
                               {line.options.map(([k, v], i) => (
@@ -261,7 +299,13 @@ export default function CartPage() {
                             </p>
                           )}
 
-                          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+                          <p className="mt-1.5 flex flex-wrap items-baseline gap-x-2 sm:hidden">
+                            <span className="text-[17px] font-semibold text-gray-900">{formatIndianPrice(line.price * line.quantity)}</span>
+                            {savingOf(line) > 0 && <span className="text-[13px] text-gray-500"><span className="sr-only">List price </span><s>{formatIndianPrice(line.price * line.quantity + savingOf(line))}</s></span>}
+                            {line.quantity > 1 && <span className="text-[12px] text-gray-600">{formatIndianPrice(line.price)} each</span>}
+                          </p>
+
+                          <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] sm:mt-3">
                             {/* Quantity: at 1 the minus becomes delete */}
                             <div className="inline-flex h-9 items-center rounded-[10px] border border-gray-300 bg-white" role="group" aria-label={`Quantity of ${line.name}`}>
                               {line.quantity <= 1 ? (
@@ -274,17 +318,22 @@ export default function CartPage() {
                                 </button>
                               )}
                               <span className="min-w-[28px] text-center text-sm font-semibold tabular-nums" aria-live="polite">{line.quantity}</span>
-                              <button type="button" onClick={() => setQty(line, line.quantity + 1)} disabled={Boolean(doing) || line.quantity >= MAX_QTY} aria-label={`One more ${line.name}`} className="flex h-full w-9 items-center justify-center rounded-r-[9px] text-gray-800 hover:bg-gray-100 disabled:opacity-40">
+                              <button type="button" onClick={() => setQty(line, line.quantity + 1)} disabled={Boolean(doing) || line.quantity >= mostOf(line)} aria-label={`One more ${line.name}`} className="flex h-full w-9 items-center justify-center rounded-r-[9px] text-gray-800 hover:bg-gray-100 disabled:opacity-40">
                                 <FiPlus className="h-4 w-4" aria-hidden="true" />
                               </button>
                             </div>
-                            <button type="button" onClick={() => remove(line)} disabled={Boolean(doing)} className="min-h-9 text-brand hover:underline disabled:opacity-50">Delete</button>
-                            <button type="button" onClick={() => saveForLater(line, true)} disabled={Boolean(doing)} className="min-h-9 text-brand hover:underline disabled:opacity-50">
-                              {doing === 'save' ? 'Saving…' : 'Save for later'}
-                            </button>
+                            <div className="flex items-center gap-4">
+                              <button type="button" onClick={() => remove(line)} disabled={Boolean(doing)} className="min-h-9 text-brand hover:underline disabled:opacity-50">Delete</button>
+                              <button type="button" onClick={() => saveForLater(line, true)} disabled={Boolean(doing)} className="min-h-9 text-brand hover:underline disabled:opacity-50">
+                                {doing === 'save' ? 'Saving…' : 'Save for later'}
+                              </button>
+                            </div>
                           </div>
                         </div>
-                        <div className="shrink-0 sm:text-right">
+                        <div className="hidden shrink-0 text-right sm:block">
+                          {savingOf(line) > 0 && (
+                            <p className="text-[13px] text-gray-500"><span className="sr-only">List price </span><s>{formatIndianPrice(line.price * line.quantity + savingOf(line))}</s></p>
+                          )}
                           <p className="text-[17px] font-semibold text-gray-900">{formatIndianPrice(line.price * line.quantity)}</p>
                           {line.quantity > 1 && <p className="text-[12px] text-gray-600">{formatIndianPrice(line.price)} each</p>}
                         </div>
@@ -305,25 +354,31 @@ export default function CartPage() {
           {/* ── Saved for later ───────────────────────────────────────── */}
           {saved.length > 0 && (
             <section aria-labelledby="saved-title" className="card px-4 pb-5 pt-5 sm:px-6">
-              <h2 id="saved-title" className="border-b border-gray-200 pb-2 text-lg font-semibold text-gray-900 sm:text-xl">
-                Saved for later ({itemsWord(saved.length)})
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-gray-200 pb-2">
+                <h2 id="saved-title" className="text-lg font-semibold text-gray-900 sm:text-xl">
+                  Saved for later ({itemsWord(saved.length)})
+                </h2>
+                {canMove.length > 1 && (
+                  <button type="button" onClick={() => moveAll(canMove)} disabled={movingAll} className="min-h-9 text-[13px] font-medium text-brand hover:underline disabled:opacity-50">
+                    {movingAll ? 'Moving…' : 'Move all to cart'}
+                  </button>
+                )}
+              </div>
               <ul className="mt-4 grid grid-cols-2 gap-x-4 gap-y-6 sm:grid-cols-3 lg:grid-cols-4">
                 {saved.map((line) => {
                   const href = lineHref(line);
                   const doing = busy[line.id];
                   return (
                     <li key={line.id} className="flex flex-col">
-                      <Photo line={line} size="aspect-square w-full" />
+                      {href ? <Link href={href} tabIndex={-1} aria-hidden="true"><Photo line={line} size="aspect-square w-full" /></Link> : <Photo line={line} size="aspect-square w-full" />}
                       {href ? (
                         <Link href={href} className="mt-2 line-clamp-2 min-h-[2.5rem] text-[14px] leading-5 text-gray-900 hover:text-brand hover:underline">{line.name}</Link>
                       ) : (
                         <p className="mt-2 line-clamp-2 min-h-[2.5rem] text-[14px] leading-5 text-gray-900">{line.name}</p>
                       )}
-                      {line.gone
-                        ? <p className="mt-1 text-[13px] font-medium text-red-700">Not on sale any more</p>
-                        : <p className="mt-1 text-[16px] font-semibold text-gray-900">{formatIndianPrice(line.price)}</p>}
-                      <button type="button" onClick={() => saveForLater(line, false)} disabled={Boolean(doing) || line.gone} className="btn-plain mt-2 h-9 text-[13px]">
+                      {line.problem !== 'gone' && <p className="mt-1 text-[16px] font-semibold text-gray-900">{formatIndianPrice(line.price)}</p>}
+                      <Notes line={line} />
+                      <button type="button" onClick={() => saveForLater(line, false)} disabled={Boolean(doing) || movingAll || !canMove.includes(line)} className="btn-plain mt-2 h-9 text-[13px]">
                         {doing === 'move' ? 'Moving…' : 'Move to cart'}
                       </button>
                       <button type="button" onClick={() => remove(line)} disabled={Boolean(doing)} className="mt-1 min-h-9 self-start text-[13px] text-brand hover:underline disabled:opacity-50">Delete</button>
@@ -368,8 +423,14 @@ export default function CartPage() {
               ) : (
                 <p className="mt-2 text-[13px] text-gray-600">Delivery and fees are added at checkout.</p>
               )}
+              {saving > 0 && <p className="mt-3 rounded-lg bg-brand-soft px-3 py-2 text-[13px] font-medium text-brand">You save {formatIndianPrice(saving)} on the list price</p>}
               {blocked
-                ? <p role="status" className="mt-4 rounded-lg bg-red-50 px-3 py-2.5 text-[13px] text-red-800">{blocked}</p>
+                ? (
+                  <div role="status" className={`mt-4 rounded-lg px-3 py-2.5 text-[13px] ${stop ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-800'}`}>
+                    <p>{blocked}</p>
+                    {rest && <div className="mt-2.5">{rest}<p className="mt-1.5 text-[12px]">What comes today is saved for later.</p></div>}
+                  </div>
+                )
                 : <Link href={buyHref} className="btn mt-4 h-11 w-full text-sm">Proceed to buy</Link>}
               {!signedIn && <p className="mt-2 text-center text-[12px] text-gray-600">You sign in first. Your cart comes with you.</p>}
               <p className="mt-3 text-[12px] text-gray-600">
@@ -380,14 +441,15 @@ export default function CartPage() {
         )}
       </div>
 
-      {/* Phone: subtotal and the button stay in reach */}
+      {/* Phone: subtotal and the button stay in reach, up to the end of the cart */}
       {active.length > 0 && (
-        <div className="fixed inset-x-0 bottom-14 z-40 flex items-center justify-between gap-3 border-t border-gray-200 bg-white px-4 py-3 md:hidden">
+        <div className="sticky bottom-14 z-40 -mx-3 mt-4 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-gray-200 bg-white px-4 py-3 sm:-mx-4 md:hidden">
+          {rest && <p className="w-full text-[13px] leading-snug text-amber-900">{blocked}</p>}
           <p className="text-[14px] text-gray-900">
             Subtotal: <span className="font-semibold">{formatIndianPrice(subtotal)}</span>
           </p>
           {blocked
-            ? <p className="text-right text-[13px] leading-snug text-red-800">{blocked}</p>
+            ? rest || <p className={`text-right text-[13px] leading-snug ${stop ? 'text-amber-900' : 'text-red-800'}`}>{blocked}</p>
             : <Link href={buyHref} className="btn h-11 shrink-0 px-6 text-sm">Proceed to buy ({count})</Link>}
         </div>
       )}

@@ -3,9 +3,9 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FiPackage, FiChevronRight, FiSearch, FiRotateCcw, FiXCircle, FiExternalLink } from "react-icons/fi";
+import { FiCreditCard, FiPackage, FiChevronRight, FiSearch, FiRotateCcw, FiXCircle, FiExternalLink } from "react-icons/fi";
 import { orderApi } from "../redux/services/apiService";
-import { DeliveryBadge, isStopped, orderNow, rupees, shortDate, statusLabel, returnStage } from "../shared/orderStatus";
+import { DeliveryBadge, isStopped, orderNow, rupees, shortDate, statusLabel, returnStage, waitsForPayment } from "../shared/orderStatus";
 import usePageTitle from "../hooks/usePageTitle";
 
 const RETURN_STATUSES = ["return_requested", "return_in_process", "return_rejected", "returned", "refunded"];
@@ -30,6 +30,7 @@ function statusLine(order) {
   }
   if (order.status === "cancelled") return order.cancellation?.by === "buyer" ? "You cancelled this order" : "Cancelled";
   if (order.tracking?.tracking_id) return `Shipped with ${order.tracking.courier || "courier"} · ${order.tracking.tracking_id}`;
+  if (waitsForPayment(order)) return "It goes to the shop once it’s paid.";
   return statusLabel(order.status);
 }
 
@@ -209,6 +210,11 @@ export default function OrdersPage() {
                     </Link>
 
                     <div className="flex flex-wrap gap-2 md:justify-end">
+                      {actions.can_pay && (
+                        <Link href={`/orders/${order._id}`} className={`btn ${action}`}>
+                          <FiCreditCard aria-hidden="true" /> Pay now
+                        </Link>
+                      )}
                       {actions.can_return && (
                         <Link href={`/orders/${order._id}?action=return`} className={`btn ${action}`}>
                           <FiRotateCcw aria-hidden="true" /> Return

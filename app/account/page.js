@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useDispatch } from "react-redux";
-import { FiPackage, FiRotateCcw, FiHeart, FiShoppingBag, FiHelpCircle, FiFileText, FiTruck, FiLogOut, FiChevronRight, FiUser, FiMessageSquare, FiGift, FiShare2 } from "react-icons/fi";
+import { FiPackage, FiRotateCcw, FiHeart, FiShoppingBag, FiHelpCircle, FiFileText, FiTruck, FiLogOut, FiChevronRight, FiUser, FiMessageSquare, FiGift, FiShare2, FiMapPin, FiTrash2 } from "react-icons/fi";
 import { logout } from "@/app/redux/features/authSlice";
 import { clearAuthDB } from "@/app/services/authDB";
 import { clearCart } from "@/app/services/indexedDB";
@@ -26,6 +26,13 @@ const GROUPS = [
       { href: "/cart", icon: FiShoppingBag, label: "Cart", sub: "Ready to check out" },
       { href: "/gift-card", icon: FiGift, label: "Gift cards & Oykloom balance", sub: "Buy, send or add a code" },
       { href: "/share-and-earn", icon: FiShare2, label: "Share & earn", sub: "Your link, and what each category earns" },
+    ],
+  },
+  {
+    title: "Your details",
+    links: [
+      { href: "/account/addresses", icon: FiMapPin, label: "Saved addresses", sub: "Add, change or remove one" },
+      { href: "/delete-account", icon: FiTrash2, label: "Delete your account", sub: "Erase your account and your data" },
     ],
   },
   {

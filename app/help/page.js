@@ -171,7 +171,17 @@ const SECTIONS = [
         a: (
           <p>
             At checkout. Your first address is saved to your account; next time choose <strong>Change</strong> to pick
-            another saved address or <strong>Add new</strong> to add one.
+            another saved address or <strong>Add new</strong> to add one. Change or remove them under
+            {' '}<Link href="/account/addresses" className="text-brand hover:underline">Saved addresses</Link>.
+          </p>
+        ),
+      },
+      {
+        q: 'How do I delete my account?',
+        a: (
+          <p>
+            On the page <Link href="/delete-account" className="text-brand hover:underline">Delete your account</Link>, or in the app
+            under Account. It happens at once. We keep only what the law asks for, such as the bills of your orders.
           </p>
         ),
       },

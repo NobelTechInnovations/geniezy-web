@@ -15,6 +15,8 @@ import { noteAds } from '../../services/pageAds';
 import { useDeliveryLocation } from '../../hooks/useDeliveryLocation';
 import { getCategoryRoute } from '../../shared/utils/getCategoryRoute';
 import { categoryIcon } from '../../shared/utils/categoryIcon';
+import { webSections } from '../../shared/control';
+import useSiteInfo from '../../hooks/useSiteInfo';
 
 // Rows without their own "See all" target get one here.
 const ROW_LINKS = { trending: '/search?sort=trending', popular: '/search?sort=popular' };
@@ -65,12 +67,14 @@ function Departments({ departments }) {
  * each department, new arrivals). Sponsored products keep their own
  * labelled spaces: a strip after the mosaic, a row, and one wide card
  * further down (plus the header's and the footer's). An ad from Oyklane Ads
- * comes after the second row of cards.
+ * comes after the second row of cards. Staff can switch the slides, the cards
+ * and the mosaic off (Admin ▸ App & website); the product rows come arranged.
  */
 export default function HomePage() {
   const { ready, location } = useDeliveryLocation();
   const [feed, setFeed] = useState(null);
   const [error, setError] = useState(false);
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     if (!ready) return undefined;
@@ -84,10 +88,12 @@ export default function HomePage() {
       })
       .catch(() => { if (alive) { setError(true); setFeed((f) => f || EMPTY); } });
     return () => { alive = false; };
-  }, [ready, location]);
+  }, [ready, location, tries]);
+  const again = () => { setFeed(null); setTries((n) => n + 1); };
 
   const loading = !feed;
-  const grid = feed?.grid || [];
+  const on = webSections(useSiteInfo()?.control);
+  const grid = (on.cards && feed?.grid) || [];
   const sponsored = feed?.sponsored || [];
   const hasRecentCard = grid.some((c) => c.key === 'recent');
 
@@ -136,19 +142,19 @@ export default function HomePage() {
   const locationPrompt = ready && !location && (
     <LocationPrompt message="Set your delivery location to see what can reach you today, and groceries from stores near you." />
   );
-  const mosaic = <HomeMosaic mosaic={feed?.mosaic} />;
+  const mosaic = on.mosaic && <HomeMosaic mosaic={feed?.mosaic} />;
   // Large screens: the first cards ride up over the hero's lower part (see BAND in HeroCarousel).
-  const overlap = loading || gridRows.length > 0;
+  const overlap = on.slides && on.cards && (loading || gridRows.length > 0);
 
   return (
     <div className="w-full bg-canvas">
       <Departments departments={feed?.departments} />
-      <HeroCarousel slides={feed?.hero || []} loading={loading} />
+      {on.slides && <HeroCarousel slides={feed?.hero || []} loading={loading} alone={!overlap} />}
 
       <div className={`relative z-10 flex w-full flex-col gap-4 px-3 pb-8 sm:gap-5 sm:px-4 lg:px-6 ${overlap ? 'mt-3 lg:-mt-40' : 'mt-3'}`}>
         {loading && (
           <>
-            <GridRow loading />
+            {on.cards && <GridRow loading />}
             <ProductRow title="Loading" loading />
           </>
         )}
@@ -175,9 +181,11 @@ export default function HomePage() {
               {error ? 'We couldn’t load products right now' : 'No products are listed near you yet'}
             </p>
             <p className="mt-1 text-sm text-gray-600">
-              {error ? 'Check your connection and refresh the page.' : 'Try another delivery location, or browse every department.'}
+              {error ? 'Please try again in a moment.' : 'Try another delivery location, or browse every department.'}
             </p>
-            <Link href="/categories" className="btn mt-4 h-10 px-5 text-sm">Browse all categories</Link>
+            {error
+              ? <button type="button" onClick={again} className="btn mt-4 h-10 px-5 text-sm">Try again</button>
+              : <Link href="/categories" className="btn mt-4 h-10 px-5 text-sm">Browse all categories</Link>}
           </div>
         )}
       </div>

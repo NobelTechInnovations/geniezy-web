@@ -435,6 +435,15 @@ export const accountApi = {
   buyGiftCard: async (body) => (await api.post(getVersionedEndpoint('v1', 'account', 'gift-cards'), body)).data?.data,
   /** → { added, wallet } */
   redeemGiftCard: async (code) => (await api.post(getVersionedEndpoint('v1', 'account', 'gift-cards/redeem'), { code })).data?.data,
+  /** The buyer: { name, phone, email, addresses } */
+  profile: async () => (await api.get('v1/shop/auth/profile')).data?.data,
+  /** A saved address; id = one to change. */
+  saveAddress: async (body, id) => (await (id ? api.put(`v1/shop/auth/addresses/${encodeURIComponent(id)}`, body) : api.post('v1/shop/auth/add-address', body))).data?.data,
+  makeDefaultAddress: async (id) => (await api.post(`v1/shop/auth/addresses/${encodeURIComponent(id)}/default`, {})).data?.data,
+  removeAddress: async (id) => (await api.delete(`v1/shop/auth/addresses/${encodeURIComponent(id)}`)).data?.data,
+  /** Before deleting the account: { can_delete, waiting, balance, refund_coming, goes, stays } */
+  deletionCheck: async () => (await api.get('v1/shop/auth/delete-account')).data?.data,
+  deleteAccount: async (body) => (await api.post('v1/shop/auth/delete-account', { confirm: true, ...body })).data?.data,
   /** Oykloom's offers and balance for the cart: { address_id, offer_code, use_balance } (checkout/bill.js reads the answer). */
   checkoutExtras: async (body) => (await api.post(getVersionedEndpoint('v1', 'account', 'checkout-extras'), body)).data?.data,
 };

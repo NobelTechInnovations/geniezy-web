@@ -3,10 +3,10 @@
 // steps (seller confirmation, driver pickup…) map onto one buyer-facing step.
 // How it is paid and where its money goes back: ./payment.js.
 // A return, step by step: ./returns.js.
-import { isStopped, refundMethodText, rupees, stoppedMoney } from './payment';
+import { isStopped, refundMethodText, rupees, stoppedMoney, waitsForPayment } from './payment';
 import { mainRefund, returnStage, returnSteps } from './returns';
 
-export { isStopped, mainRefund, refundMethodText, returnStage, returnSteps, rupees };
+export { isStopped, mainRefund, refundMethodText, returnStage, returnSteps, rupees, waitsForPayment };
 
 export const ORDER_STEPS = [
   { key: 'placed', label: 'Order placed' },
@@ -71,8 +71,9 @@ export const statusLabel = (status) =>
 
 export const statusTone = (status) => STATUS[status || 'pending']?.[1] || 'bg-gray-100 text-gray-700';
 
-/** The same for a whole order: a return the buyer stopped was not refused by the shop. */
+/** The same for a whole order: not paid yet is not "placed", and a return the buyer stopped was not refused by the shop. */
 export function orderNow(order) {
+  if (waitsForPayment(order)) return { label: 'Waiting for payment', tone: 'bg-amber-50 text-amber-800' };
   const closed = order?.status === 'return_rejected' ? returnStage(order) : null;
   return closed ? { label: closed.label, tone: closed.tone } : { label: statusLabel(order?.status), tone: statusTone(order?.status) };
 }
