@@ -25,7 +25,7 @@ const SECTIONS = [
 
 export default function TermsPage() {
   return (
-    <PolicyPage title="Terms of use" updated="15 December 2026" intro="Please read these terms before you shop. By using Oykloom you accept them; if you do not agree, please do not use the site.">
+    <PolicyPage title="Terms of use" updated="26 December 2026" intro="Please read these terms before you shop. By using Oykloom you accept them; if you do not agree, please do not use the site.">
       <Contents items={SECTIONS} />
 
       <H2 id="about">1. About Oykloom</H2>
@@ -111,6 +111,11 @@ export default function TermsPage() {
       <P>
         The site’s design, text and the Oykloom name and logo belong to Oykloom. Product names, photos and descriptions belong to the sellers or
         their licensors. Do not copy them for commercial use without permission.
+      </P>
+      <P>
+        Details of some everyday items contain information from <A href="https://world.openfoodfacts.org">Open Food Facts</A>, Open Beauty Facts, Open
+        Products Facts and Open Pet Food Facts, which is made available under the <A href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License (ODbL)</A>.
+        Photos from there are credited on the item’s page and shared under <A href="https://creativecommons.org/licenses/by-sa/3.0/">CC BY-SA 3.0</A>.
       </P>
 
       <H2 id="responsibility">11. Our responsibility</H2>
