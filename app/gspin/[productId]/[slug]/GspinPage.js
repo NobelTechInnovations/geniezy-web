@@ -27,7 +27,7 @@ import { cartService } from '@/app/services/cart/cartService';
 import ProductSkeleton from '@/app/components/product-detail/ProductSkeleton';
 import { wishlistApi } from '@/app/redux/services/apiService';
 import { useToast } from '@/app/components/ui/Toast';
-import { loginUrl } from '@/app/services/session';
+import { loginUrl, signedIn } from '@/app/services/session';
 import useOrderPolicy, { returnLabel } from '@/app/hooks/useOrderPolicy';
 
 
@@ -276,8 +276,7 @@ const ProductPage = ({ params }) => {
   // endpoint itself requires auth, so there's nothing to check for them.
   useEffect(() => {
     if (!isMounted || !gspin) return;
-    const token = localStorage.getItem('geniezy_token');
-    if (!token) {
+    if (!signedIn()) {
       setIsWishlisted(false);
       return;
     }
@@ -287,8 +286,7 @@ const ProductPage = ({ params }) => {
   }, [isMounted, gspin]);
 
   const handleToggleWishlist = async () => {
-    const token = localStorage.getItem('geniezy_token');
-    if (!token) {
+    if (!signedIn()) {
       showToast('Please log in to use your wishlist', 'error');
       router.push(loginUrl(window.location.pathname + window.location.search));
       return;
@@ -390,13 +388,12 @@ const ProductPage = ({ params }) => {
   // single-item checkout model) then goes straight to /checkout, skipping
   // the "added to cart" confirmation step Add to Cart shows.
   const handleBuyNow = async () => {
-    const token = localStorage.getItem('geniezy_token');
     try {
       const response = await addProductToCartAndTrack();
       if (response.success) {
         // A guest's item waits in the cart on this device and joins their
         // account cart when they sign in; then straight on to checkout.
-        router.push(token ? '/checkout' : loginUrl('/checkout'));
+        router.push(signedIn() ? '/checkout' : loginUrl('/checkout'));
       } else {
         showToast(response.message || 'Could not proceed to checkout', 'error');
       }

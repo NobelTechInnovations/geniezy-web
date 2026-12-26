@@ -3,10 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useDispatch } from "react-redux";
 import { FiPackage, FiRotateCcw, FiHeart, FiShoppingBag, FiHelpCircle, FiFileText, FiTruck, FiLogOut, FiChevronRight, FiUser, FiMessageSquare, FiGift, FiShare2, FiMapPin, FiTrash2 } from "react-icons/fi";
-import { logout } from "@/app/redux/features/authSlice";
-import { clearAuthDB } from "@/app/services/authDB";
+import { useToast } from "@/app/components/ui/Toast";
+import { loginUrl, person, signedIn, signOut, whoIsSignedIn } from "@/app/services/session";
 import { clearCart } from "@/app/services/indexedDB";
 import usePageTitle from "@/app/hooks/usePageTitle";
 
@@ -49,31 +48,30 @@ const GROUPS = [
 export default function AccountPage() {
   usePageTitle("Your account");
   const router = useRouter();
-  const dispatch = useDispatch();
+  const showToast = useToast();
   const [user, setUser] = useState(null);
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
-    const token = localStorage.getItem("geniezy_token");
-    if (!token) {
-      router.replace("/login?redirect=/account");
+    if (!signedIn()) {
+      router.replace(loginUrl("/account"));
       return;
     }
-    try { setUser(JSON.parse(localStorage.getItem("geniezy_user") || "null") || {}); } catch { setUser({}); }
+    setUser(person() || {});
+    whoIsSignedIn().then((me) => (me ? setUser(me) : router.replace(loginUrl("/account")))).catch(() => {});
   }, [router]);
 
-  const signOut = async () => {
+  const leave = async () => {
     setSigningOut(true);
     try {
-      ["geniezy_token", "geniezy_user", "geniezy_token_expiry"].forEach((k) => localStorage.removeItem(k));
-      document.cookie = "isLoggedIn=; path=/; max-age=0";
-      document.cookie = "token=; path=/; max-age=0";
-      await clearAuthDB();
-      await clearCart();
-      dispatch(logout());
-    } finally {
-      window.location.href = "/";
+      await signOut();
+    } catch {
+      showToast("We couldn’t sign you out. Check your connection and try again.", "error");
+      setSigningOut(false);
+      return;
     }
+    await clearCart().catch(() => {});
+    window.location.href = "/";
   };
 
   if (!user) {
@@ -117,7 +115,7 @@ export default function AccountPage() {
 
           <button
             type="button"
-            onClick={signOut}
+            onClick={leave}
             disabled={signingOut}
             className="btn-plain min-h-12 w-full text-sm text-red-700"
           >

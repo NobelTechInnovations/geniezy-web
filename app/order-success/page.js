@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import { FiCheckCircle } from 'react-icons/fi';
 import SponsoredSpace from '../components/ads/SponsoredSpace';
 import { orderApi } from '../redux/services/apiService';
-import { loginUrl } from '../services/session';
+import { loginUrl, signedIn } from '../services/session';
 import { placedMoney } from '../shared/payment';
 import { ORDER_STEPS, DeliveryBadge, stoppedHelp, isStopped, statusLabel, statusTone, stepIndex } from '../shared/orderStatus';
 
@@ -19,8 +19,7 @@ export default function OrderSuccess() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
-    if (!token) {
+    if (!signedIn()) {
       router.push(loginUrl(window.location.pathname + window.location.search));
       return;
     }

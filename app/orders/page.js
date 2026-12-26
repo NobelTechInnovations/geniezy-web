@@ -7,6 +7,7 @@ import { FiCreditCard, FiPackage, FiChevronRight, FiSearch, FiRotateCcw, FiXCirc
 import { orderApi } from "../redux/services/apiService";
 import { DeliveryBadge, isStopped, orderNow, rupees, shortDate, statusLabel, returnStage, waitsForPayment } from "../shared/orderStatus";
 import usePageTitle from "../hooks/usePageTitle";
+import { signedIn } from "@/app/services/session";
 
 const RETURN_STATUSES = ["return_requested", "return_in_process", "return_rejected", "returned", "refunded"];
 const TABS = [
@@ -44,8 +45,7 @@ export default function OrdersPage() {
   const [query, setQuery] = useState("");
 
   useEffect(() => {
-    const token = typeof window !== "undefined" ? localStorage.getItem("geniezy_token") : null;
-    if (!token) {
+    if (!signedIn()) {
       router.push("/login?redirect=/orders");
       return;
     }

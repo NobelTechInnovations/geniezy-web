@@ -14,7 +14,7 @@ import ReturnRequestDialog from "@/app/components/orders/ReturnRequestDialog";
 import KeepItemDialog from "@/app/components/orders/KeepItemDialog";
 import { useToast } from "@/app/components/ui/Toast";
 import { returnIsLive } from "@/app/shared/returns";
-import { loginUrl } from "@/app/services/session";
+import { loginUrl, signedIn } from "@/app/services/session";
 import { OrderService } from "@/app/services/cart/orderPlaceService";
 
 const pill = "min-h-11 px-5 text-sm";
@@ -32,8 +32,7 @@ export default function OrderDetailPage({ params }) {
   const [paying, setPaying] = useState(false);
 
   useEffect(() => {
-    const token = typeof window !== "undefined" ? localStorage.getItem("geniezy_token") : null;
-    if (!token) {
+    if (!signedIn()) {
       router.push(`/login?redirect=${encodeURIComponent(`/orders/${orderId}`)}`);
       return;
     }

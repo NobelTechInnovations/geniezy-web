@@ -2,6 +2,8 @@
 const nextConfig = {
   compress: false, // Caddy packs the answers (Brotli); it leaves alone what is packed already
   poweredByHeader: false,
+  // The site's calls go to its own address. Live, Caddy hands them to the API before they get here; on a laptop this does.
+  rewrites: async () => [{ source: '/v1/:path*', destination: `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000'}/v1/:path*` }],
   images: {
     remotePatterns: [
       { protocol: 'https', hostname: 'seller-app-product.s3.eu-north-1.amazonaws.com' },

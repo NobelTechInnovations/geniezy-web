@@ -107,8 +107,7 @@ export default function CheckoutPage() {
     if (!addressId) { setQuote(null); return undefined; }
     let alive = true;
     setQuoting(true);
-    const token = localStorage.getItem('geniezy_token');
-    api.get('/v1/shop/cart/checkout', { params: { address_id: addressId }, headers: { Authorization: `Bearer ${token}` } })
+    api.get('/v1/shop/cart/checkout', { params: { address_id: addressId } })
       .then((r) => { if (alive) { setQuote(r.data?.data?.cart ? r.data.data : null); setQuoteFailed(!r.data?.data?.cart); } })
       .catch(() => { if (alive) { setQuote(null); setQuoteFailed(true); } })
       .finally(() => { if (alive) setQuoting(false); });

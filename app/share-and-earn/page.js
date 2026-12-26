@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ChevronRight, Copy, Share2 } from "lucide-react";
 import usePageTitle from "../hooks/usePageTitle";
 import { accountApi, siteApi } from "../redux/services/apiService";
-import { currentToken, loginUrl, tokenLive } from "../services/session";
+import { loginUrl, signedIn as isSignedIn } from "../services/session";
 import { getCategoryRoute } from "../shared/utils/getCategoryRoute";
 import { rupees } from "../shared/payment";
 
@@ -27,7 +27,7 @@ export default function ShareAndEarnPage() {
 
   const load = useCallback(async () => {
     setError('');
-    const live = tokenLive(currentToken());
+    const live = isSignedIn();
     setSignedIn(live);
     try {
       const [open, own] = await Promise.all([siteApi.affiliateRules(), live ? accountApi.affiliate().catch(() => null) : null]);

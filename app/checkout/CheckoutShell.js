@@ -6,7 +6,7 @@ import { FiShoppingBag } from 'react-icons/fi';
 import api from '../redux/services/apiService';
 import Logo from '../components/brand/Logo';
 import { useRouter } from 'next/navigation';
-import { endSession, loginUrl, tokenLive } from '../services/session';
+import { loginUrl, signedIn } from '../services/session';
 import { at } from '../services/cart/cartService';
 
 // Create context for checkout data
@@ -24,10 +24,8 @@ export default function CheckoutShell({ children }) {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const token = localStorage.getItem('geniezy_token');
         // Not signed in (or the sign-in ended): sign in, then straight back here.
-        if (!tokenLive(token)) {
-          if (token) await endSession();
+        if (!signedIn()) {
           router.replace(loginUrl(`/checkout${window.location.search}`));
           return;
         }
@@ -36,11 +34,8 @@ export default function CheckoutShell({ children }) {
         const [checkoutResponse, addressResponse] = await Promise.all([
           api.get('/v1/shop/cart/checkout', {
             params: at(), // until an address is saved
-            headers: { Authorization: `Bearer ${token}` }
           }),
-          api.get('/v1/shop/cart/checkout/addressinfo', {
-            headers: { Authorization: `Bearer ${token}` }
-          })
+          api.get('/v1/shop/cart/checkout/addressinfo')
         ]);
 
         if (checkoutResponse.data.success && addressResponse.data.success) {

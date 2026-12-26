@@ -5,7 +5,7 @@ import Link from "next/link";
 import { FiAlertCircle, FiCheckCircle, FiClock, FiGift } from "react-icons/fi";
 import usePageTitle from "../hooks/usePageTitle";
 import { accountApi } from "../redux/services/apiService";
-import { currentToken, loginUrl, tokenLive } from "../services/session";
+import { loginUrl, signedIn } from "../services/session";
 import { rupees } from "../shared/payment";
 import AddCode from "./AddCode";
 import BuyCard from "./BuyCard";
@@ -46,7 +46,7 @@ export default function GiftCardPage() {
 
   useEffect(() => {
     const { pathname, search } = window.location;
-    if (!tokenLive(currentToken())) {
+    if (!signedIn()) {
       setSignIn(loginUrl(pathname + search));
       return;
     }

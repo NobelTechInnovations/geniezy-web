@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { FiAlertCircle, FiCheckCircle, FiFileText, FiTrash2 } from 'react-icons/fi';
 import api, { accountApi } from '../redux/services/apiService';
-import { currentToken, endSession, loginUrl, tokenLive } from '../services/session';
+import { endSession, loginUrl, signedIn } from '../services/session';
 import { clearCart } from '../services/indexedDB';
 import { inTheWay, mayDelete } from './state';
 
@@ -34,7 +34,7 @@ export default function DeleteAccount() {
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
-    if (!tokenLive(currentToken())) return setView('guest');
+    if (!signedIn()) return setView('guest');
     try {
       const [mine, food] = await Promise.all([accountApi.deletionCheck(), api.get('/v1/cafe/shop/orders').then((r) => r.data?.data?.orders || []).catch(() => [])]);
       setCheck(mine);

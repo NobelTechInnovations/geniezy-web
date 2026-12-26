@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { accountApi } from "../redux/services/apiService";
 import { OrderService } from "../services/cart/orderPlaceService";
-import { USER_KEY } from "../services/session";
+import { person } from "../services/session";
 import { rupees } from "../shared/payment";
 import CardArt, { DESIGN, designOf } from "./CardArt";
 import { amountProblem, buyBody, phoneProblem } from "./cards";
@@ -22,12 +22,8 @@ export default function BuyCard({ data }) {
   const set = (key, value) => setForm((f) => ({ ...f, [key]: value }));
 
   useEffect(() => {
-    try {
-      const name = JSON.parse(localStorage.getItem(USER_KEY) || 'null')?.name?.trim();
-      if (name) setForm((f) => ({ ...f, from: f.from || name.slice(0, 40) }));
-    } catch {
-      // no name kept: the buyer types it
-    }
+    const name = person()?.name?.trim();
+    if (name) setForm((f) => ({ ...f, from: f.from || name.slice(0, 40) }));
   }, []);
 
   const { limits } = data;

@@ -10,7 +10,7 @@ import { formatIndianPrice } from "../shared/utils/priceFormat";
 import S3Image from "../shared/utils/S3Image";
 import Skeleton from "../components/ui/Skeleton";
 import { useToast } from "../components/ui/Toast";
-import { loginUrl } from "../services/session";
+import { loginUrl, signedIn } from "../services/session";
 
 /**
  * Minimal wishlist page (Phase 4, M9) — intentionally simple, per plan: a
@@ -27,8 +27,7 @@ export default function WishlistPage() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    const token = typeof window !== "undefined" ? localStorage.getItem("geniezy_token") : null;
-    if (!token) {
+    if (!signedIn()) {
       router.push(loginUrl(window.location.pathname + window.location.search));
       return;
     }

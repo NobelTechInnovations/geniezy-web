@@ -7,35 +7,9 @@ import { useDispatch, useSelector } from 'react-redux';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import api from '../redux/services/apiService';
 import { loginStart, loginSuccess, loginFailure } from '../redux/features/authSlice';
-import { saveAuthToDB } from '../services/authDB';
 import { getAnonymousId, clearAnonymousId } from '../services/browsingHistory/anonymousId';
-import { openDB } from '../services/indexedDB';
 import { cartService } from '../services/cart/cartService';
-
-const TOKEN_KEY = 'geniezy_token';
-const USER_KEY = 'geniezy_user';
-const EXPIRY_KEY = 'geniezy_token_expiry';
-
-async function saveAuth(token, user) {
-  await saveAuthToDB(token, user);
-  localStorage.setItem(TOKEN_KEY, token);
-  localStorage.setItem(USER_KEY, JSON.stringify(user));
-  localStorage.setItem(EXPIRY_KEY, Date.now() + 30 * 24 * 60 * 60 * 1000);
-  document.cookie = 'isLoggedIn=true; path=/; max-age=2592000';
-  document.cookie = `token=${token}; path=/; max-age=2592000`;
-}
-
-async function saveAnonIdMap(anonId, userId) {
-  if (!anonId || !userId) return;
-  const db = await openDB();
-  const tx = db.transaction('auth', 'readwrite');
-  const store = tx.objectStore('auth');
-  store.put({ key: 'anonIdMap', value: { anonId, userId } });
-  return new Promise((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onerror = (e) => reject(e);
-  });
-}
+import { person, safePath, signedIn, startSession } from '../services/session';
 
 // "Continue with Google": the ticket and where to go after, kept in this tab while Google asks.
 const GOOGLE_KEY = 'oy.google';
@@ -57,7 +31,6 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [showProfileForm, setShowProfileForm] = useState(false);
   const [profile, setProfile] = useState({ name: '', email: '' });
-  const [token, setToken] = useState('');
   const [devOtpHint, setDevOtpHint] = useState('');
   const [googleOn, setGoogleOn] = useState(false);
   // A Google account seen for the first time: linked to the number below once its code is right.
@@ -71,9 +44,7 @@ function LoginForm() {
 
   // Where to go after login — ?redirect=/some/path or home
   const backFromGoogle = pathname === '/auth/google';
-  const wanted = (backFromGoogle ? null : searchParams.get('redirect')) || '/';
-  // Only paths on this site: never //host or https://… (open redirect).
-  const redirectTo = wanted.startsWith('/') && !wanted.startsWith('//') && !wanted.startsWith('/\\') ? wanted : '/';
+  const redirectTo = safePath(backFromGoogle ? null : searchParams.get('redirect'));
   const [resendIn, setResendIn] = useState(0);
   useEffect(() => {
     if (resendIn <= 0) return undefined;
@@ -86,8 +57,6 @@ function LoginForm() {
       router.replace(redirectTo);
     }
   }, [isAuthenticated, router, redirectTo]);
-
-  const goAfterLogin = (to = redirectTo) => router.replace(to);
 
   useEffect(() => {
     let here = true;
@@ -125,7 +94,7 @@ function LoginForm() {
       saved = {};
     }
     sessionStorage.removeItem(GOOGLE_KEY);
-    const after = typeof saved.redirectTo === 'string' && saved.redirectTo.startsWith('/') && !saved.redirectTo.startsWith('//') ? saved.redirectTo : '/';
+    const after = safePath(saved.redirectTo);
     if (!code || !saved.ticket) {
       setError(searchParams.get('error') || 'Google sign-in didn’t complete. Please try again.');
       window.history.replaceState(null, '', '/login');
@@ -134,21 +103,9 @@ function LoginForm() {
     (async () => {
       setLoading(true);
       try {
-        const r = await api.post('/v1/shop/auth/google/finish', { code, ticket: saved.ticket });
+        const r = await api.post('/v1/shop/auth/google/finish', { code, ticket: saved.ticket, session: 'cookie' });
         const d = r.data.data;
-        if (d.token) {
-          await saveAuth(d.token, d.customer);
-          await saveAnonIdMap(getAnonymousId(), d.customer.phone);
-          try {
-            await cartService.mergeGuestCart(d.token);
-          } catch {
-            // Kept on this device; the next visit tries again (AuthProvider).
-          }
-          dispatch(loginSuccess(d.customer));
-          clearAnonymousId();
-          goAfterLogin(after);
-          return;
-        }
+        if (d.customer) return await finishSignIn(d.customer, after);
         setGoogle({ link: d.link, email: d.email, name: d.name, after });
         window.history.replaceState(null, '', '/login');
       } catch (err) {
@@ -165,17 +122,21 @@ function LoginForm() {
   // Signed in (a returning buyer, or a new one who just gave their name): the
   // cart they filled as a guest joins their account cart before any page
   // reads it, then back to where they were going (checkout, an order, …).
-  const finishSignIn = async (tk, customer, anonId) => {
-    await saveAuth(tk, customer);
-    await saveAnonIdMap(anonId, customer.phone);
+  const finishSignIn = async (customer, to = google?.after || redirectTo) => {
+    startSession(customer);
+    if (!signedIn()) {
+      setError('Your browser blocks the cookie that keeps you signed in. Allow cookies for this site, then try again.');
+      setShowProfileForm(false);
+      return;
+    }
     try {
-      await cartService.mergeGuestCart(tk);
+      await cartService.mergeGuestCart();
     } catch {
       // Kept on this device; the next visit tries again (AuthProvider).
     }
-    dispatch(loginSuccess(customer));
+    dispatch(loginSuccess(person()));
     clearAnonymousId();
-    goAfterLogin(google?.after || redirectTo);
+    router.replace(to);
   };
 
   // ── OTP request ──────────────────────────────────────────────────────
@@ -214,16 +175,14 @@ function LoginForm() {
     setLoading(true);
     dispatch(loginStart());
     try {
-      const anonId = getAnonymousId();
-      const response = await api.post('/v1/shop/auth/verify-otp', { phone: phoneNumber, otp, anonId, ...(google ? { google: google.link } : {}) });
+      const response = await api.post('/v1/shop/auth/verify-otp', { phone: phoneNumber, otp, session: 'cookie', anonId: getAnonymousId(), ...(google ? { google: google.link } : {}) });
       if (response.data.success) {
-        const { token: tk, customer } = response.data.data;
-        setToken(tk);
+        const { customer } = response.data.data;
         if (!customer.name) {
           setProfile((p) => ({ name: p.name || google?.name || '', email: p.email || google?.email || '' }));
           setShowProfileForm(true);
         } else {
-          await finishSignIn(tk, customer, anonId);
+          await finishSignIn(customer);
         }
       } else {
         setError(response.data.message || 'Invalid OTP');
@@ -244,12 +203,9 @@ function LoginForm() {
     setError('');
     setLoading(true);
     try {
-      const response = await api.put('/v1/shop/auth/update-profile', profile, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const response = await api.put('/v1/shop/auth/update-profile', profile);
       if (response.data.success) {
-        const updatedUser = { ...response.data.data.customer, ...profile };
-        await finishSignIn(token, updatedUser, getAnonymousId());
+        await finishSignIn({ phone: phoneNumber, ...response.data.data.customer, ...profile });
       } else {
         setError(response.data.message || 'Failed to update profile');
       }

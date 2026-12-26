@@ -3,9 +3,8 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { loginSuccess, logout } from '../redux/features/authSlice';
-import { getAuthFromDB } from '../services/authDB';
 import { cartService } from '../services/cart/cartService';
-import { currentToken, endSession, tokenLive } from '../services/session';
+import { restoreSession } from '../services/session';
 
 const AuthContext = createContext();
 
@@ -23,44 +22,14 @@ export default function AuthProvider({ children }) {
   }, [dispatch]);
 
   useEffect(() => {
-    const checkAuthentication = async () => {
-      try {
-        // A sign-in that has ended isn't restored: the buyer signs in again.
-        const stored = currentToken();
-        if (stored && !tokenLive(stored)) {
-          await endSession();
-          dispatch(logout());
-          return;
-        }
-        // Guest cart lines left on the device (a sign-in that couldn't send
-        // them) join the account cart now.
-        if (stored) cartService.mergeGuestCart(stored).catch(() => {});
-        // Try IndexedDB first
-        const { token, user } = await getAuthFromDB();
-        if (user && token) {
-          dispatch(loginSuccess(user));
-        } else {
-          // Fallback to localStorage
-          const storedUser = typeof window !== 'undefined' ? localStorage.getItem('geniezy_user') : null;
-          const storedToken = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
-          if (storedUser && storedToken) {
-            const user = JSON.parse(storedUser);
-            dispatch(loginSuccess(user));
-          }
-        }
-      } catch (error) {
-        console.error('Auth initialization error:', error);
-        if (typeof window !== 'undefined') {
-          localStorage.removeItem('geniezy_user');
-          localStorage.removeItem('geniezy_token');
-        }
-        dispatch(logout());
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    checkAuthentication();
+    restoreSession()
+      .then((me) => {
+        if (!me) return;
+        dispatch(loginSuccess(me));
+        // Guest cart lines left on the device (a sign-in that couldn't send them) join the account cart now.
+        cartService.mergeGuestCart().catch(() => {});
+      })
+      .finally(() => setLoading(false));
   }, [dispatch]);
 
   const authContextValue = {

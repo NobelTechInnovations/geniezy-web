@@ -9,6 +9,7 @@ import { ReturnSteps } from "../components/orders/OrderPanels";
 import { REFUND_REASON, mainRefund, refundMethodText, returnStage, rupees, shortDate } from "../shared/orderStatus";
 import { returnLine, returnNow } from "../shared/returns";
 import usePageTitle from "../hooks/usePageTitle";
+import { signedIn } from "@/app/services/session";
 
 /** The buyer's returns and refunds (cancellation refunds included), newest first. */
 export default function ReturnsPage() {
@@ -19,8 +20,7 @@ export default function ReturnsPage() {
   const [options, setOptions] = useState(null);
 
   useEffect(() => {
-    const token = typeof window !== "undefined" ? localStorage.getItem("geniezy_token") : null;
-    if (!token) {
+    if (!signedIn()) {
       router.push("/login?redirect=/returns");
       return;
     }

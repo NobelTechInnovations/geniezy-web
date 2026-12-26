@@ -1,5 +1,6 @@
 import api from '@/app/redux/services/apiService';
 import { getLocationFromLocalStorage } from '../deliveryLocation';
+import { signedIn } from '../session';
 import { addToCart, getCartItems, updateCartItem, updateCartItemQuantity, removeFromCart as removeLocalCartItem, clearCart } from '../indexedDB';
 
 // Simple event to notify components of cart updates
@@ -23,10 +24,7 @@ export const cartService = {
   addToCart: async (productData) => {
     const { gspin, pid, p_sku, type, quantity } = productData;
     
-    // Check if user is logged in by looking for token
-    const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
-    
-    if (token) {
+    if (signedIn()) {
       // User is logged in, use API
       try {
         const response = await api.post('/v1/shop/cart/items', {
@@ -38,10 +36,7 @@ export const cartService = {
             selected_combination: productData.selected_combination
           })
         }, {
-          params: at(),
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
+          params: at()
         });
         if (response.data?.success) {
           dispatchCartUpdateEvent();
@@ -104,16 +99,11 @@ export const cartService = {
   },
 
   updateQuantity: async (id, quantity) => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
-    
-    if (token) {
+    if (signedIn()) {
       // User is logged in, use API
       try {
         const response = await api.put(`/v1/shop/cart/items/${id}`, { quantity }, {
-          params: at(),
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
+          params: at()
         });
         if (response.data?.success) {
           dispatchCartUpdateEvent();
@@ -147,16 +137,10 @@ export const cartService = {
   },
 
   removeItem: async (id) => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
-
-    if (token) {
+    if (signedIn()) {
       // User is logged in, use API
       try {
-        const response = await api.delete(`/v1/shop/cart/items/${id}`, {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        });
+        const response = await api.delete(`/v1/shop/cart/items/${id}`);
         if (response.data?.success) {
           dispatchCartUpdateEvent();
         }
@@ -188,16 +172,11 @@ export const cartService = {
   },
 
   getCartItems: async () => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
-    
-    if (token) {
+    if (signedIn()) {
       // User is logged in, fetch from API
       try {
         const response = await api.get('/v1/shop/cart', {
-          params: at(),
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
+          params: at()
         });
         return response.data;
       } catch (error) {
@@ -231,11 +210,11 @@ export const cartService = {
    * visits if lines are still left here. The device's lines are cleared only
    * after the server has them, so nothing is lost if the network drops.
    */
-  mergeGuestCart: (token) => {
+  mergeGuestCart: () => {
     if (mergeInFlight) return mergeInFlight;
     mergeInFlight = (async () => {
       const items = await getCartItems().catch(() => []);
-      if (!token || !items?.length) return { merged: 0 };
+      if (!signedIn() || !items?.length) return { merged: 0 };
       const payload = items.map((item) => ({
         gspin: item.gspin,
         pid: item.pid,
@@ -244,7 +223,7 @@ export const cartService = {
         quantity: item.quantity,
         save_for_later: Boolean(item.saveForLater),
       }));
-      const res = await api.post('/v1/shop/cart/items-bulk', payload, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await api.post('/v1/shop/cart/items-bulk', payload);
       if (res.data?.success === false) throw new Error(res.data?.message || 'Could not add your cart');
       await clearCart();
       dispatchCartUpdateEvent();
@@ -257,9 +236,8 @@ export const cartService = {
 
   /** "Save for later" (true) or "Move to cart" (false), for guests and signed-in buyers alike. */
   setSavedForLater: async (id, saved) => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
     try {
-      if (token) {
+      if (signedIn()) {
         const res = await api.post(`/v1/shop/cart/items/${id}/${saved ? 'save' : 'move'}`, {}, { params: at() });
         if (res.data?.success === false) return { success: false, message: res.data.message };
       } else {
@@ -283,10 +261,9 @@ export const cartService = {
 
   /** Every saved item back in the cart. `left`: how many stay saved because they can't be bought now. */
   moveAllToCart: async (ids) => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
     try {
       let left = 0;
-      if (token) {
+      if (signedIn()) {
         const res = await api.post('/v1/shop/cart/saved/move', {}, { params: at() });
         if (res.data?.success === false) return { success: false, message: res.data.message };
         left = Number(res.data?.data?.left) || 0;

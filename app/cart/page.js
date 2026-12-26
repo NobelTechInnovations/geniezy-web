@@ -15,7 +15,7 @@ import { getLocationFromLocalStorage } from '../services/deliveryLocation';
 import { getAnonymousId } from '../services/browsingHistory/anonymousId';
 import Skeleton from '../components/ui/Skeleton';
 import { useToast } from '../components/ui/Toast';
-import { currentToken, loginUrl } from '../services/session';
+import { loginUrl, signedIn as isSignedIn } from '../services/session';
 import { cartStop } from '../shared/control';
 import useSiteInfo from '../hooks/useSiteInfo';
 
@@ -133,7 +133,7 @@ export default function CartPage() {
   }, []);
 
   useEffect(() => {
-    setSignedIn(Boolean(currentToken()));
+    setSignedIn(isSignedIn());
     load();
     // Every change (here, the header, another page) announces itself.
     window.addEventListener('cartUpdate', load);

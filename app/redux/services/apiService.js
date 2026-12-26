@@ -1,11 +1,14 @@
 import axios from 'axios';
 import { getSessionId } from '../../services/browsingHistory/sessionId';
 import { personalisationAllowed } from '../../services/consent';
-import { currentToken, endSession, isPrivatePath, loginUrl } from '../../services/session';
+import { endSession, isPrivatePath, loginUrl, moveOldSession, sessionOver, signedIn } from '../../services/session';
 
 // API Configuration
 const API_CONFIG = {
-  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000',
+  // The page's own address, so that the sign-in cookie goes along. It hands /v1/* to the API (Caddy; on a laptop next.config.mjs).
+  baseURL: '/',
+  // Photos kept on the server lie at the API's address.
+  filesURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000',
   versions: {
     v1: {
       shop: 'v1/shop',
@@ -50,33 +53,19 @@ const listingParams = (params = {}) => Object.fromEntries(
   LISTING_KEYS.filter((k) => params[k] !== undefined && params[k] !== null && params[k] !== '').map((k) => [k, params[k]]),
 );
 
-// Request interceptor for adding auth token
-api.interceptors.request.use(
-  (config) => {
-    // Get token from localStorage — 'geniezy_token' is the actual key used
-    // everywhere else in the app (login, checkout, logout); this previously
-    // read a 'token' key that nothing ever wrote, so it silently never
-    // attached auth for any call that didn't set the header manually itself.
-    const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
-    
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
-    
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
+// The sign-in goes along by itself: it is a cookie of this address. A sign-in from before the cookie moves over first.
+api.interceptors.request.use(async (config) => {
+  await moveOldSession();
+  config.signedIn = signedIn();
+  return config;
+});
 
-// A 401 for a call that carried this device's token means the sign-in ended
-// (30 days, or signed out elsewhere): sign out here at once, and on a page
-// that needs it, go to sign-in and come back. Guests' 401s change nothing.
+// The sign-in ended (30 days, or ended by the server): sign out here at once, and on a page that needs it, go to
+// sign-in and come back.
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
-    const sent = String(error.config?.headers?.Authorization || '').replace(/^Bearer\s+/i, '');
-    const token = currentToken();
-    if (error.response?.status === 401 && token && sent === token) {
+    if (sessionOver(error)) {
       await endSession();
       const here = `${window.location.pathname}${window.location.search}`;
       if (isPrivatePath(window.location.pathname)) window.location.replace(loginUrl(here));
@@ -305,8 +294,6 @@ export const productApi = {
   }
 };
 
-// Customer's own order history (auth required — the interceptor above
-// attaches the geniezy_token automatically).
 /** Buyer complaints (grievances): file one, follow it by reference. */
 export const complaintApi = {
   options: async () => (await api.get(getVersionedEndpoint('v1', 'complaints', 'options'))).data,
@@ -319,7 +306,7 @@ export const complaintApi = {
 };
 
 /** A picture the API serves, as it names it: a path on the API, or a full address. */
-export const fileUrl = (path) => (String(path || '').startsWith('/') ? `${API_CONFIG.baseURL.replace(/\/+$/, '')}${path}` : path);
+export const fileUrl = (path) => (String(path || '').startsWith('/') ? `${API_CONFIG.filesURL.replace(/\/+$/, '')}${path}` : path);
 
 export const orderApi = {
   /**
@@ -452,12 +439,10 @@ export const adApi = {
   click: (adToken, anonId) => {
     if (typeof window === 'undefined' || !adToken) return;
     try {
-      const token = localStorage.getItem('geniezy_token');
-      const url = `${API_CONFIG.baseURL.replace(/\/+$/, '')}/${getVersionedEndpoint('v1', 'ads', 'click')}`;
-      fetch(url, {
+      fetch(`/${getVersionedEndpoint('v1', 'ads', 'click')}`, {
         method: 'POST',
         keepalive: true,
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ token: adToken, anonId }),
       }).catch(() => {});
     } catch {
@@ -595,10 +580,9 @@ export const recommendationApi = {
   },
 };
 
-// Wishlist (Phase 4, M9) — all routes require auth; the request interceptor
-// above already attaches the token when one exists, so a logged-out call
-// simply comes back 401 and callers should treat that as "not wishlisted /
-// prompt login" rather than a hard error.
+// Wishlist (Phase 4, M9) — all routes require auth: a guest's call comes back
+// 401 and callers should treat that as "not wishlisted / prompt login" rather
+// than a hard error.
 export const wishlistApi = {
   list: async (version = 'v1') => {
     try {

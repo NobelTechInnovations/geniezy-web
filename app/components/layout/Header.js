@@ -8,9 +8,9 @@ import LocationDropdown from '../common/LocationDropdown';
 import { useMenu } from '../../hooks/useMenu';
 import MegaMenu from './MegaMenu';
 import Search from '../Search';
-import { useSelector, useDispatch } from 'react-redux';
-import { logout } from '@/app/redux/features/authSlice';
-import { clearAuthDB } from '../../services/authDB';
+import { useSelector } from 'react-redux';
+import { signOut } from '../../services/session';
+import { useToast } from '../ui/Toast';
 import { cartService } from '@/app/services/cart/cartService';
 import SideDrawer from '../common/SideDrawer';
 import MobileMenuDrawer from './MobileMenuDrawer';
@@ -32,7 +32,7 @@ const ACCOUNT_MENU = [
 const Header = () => {
   const { menu, loading } = useMenu();
   const departments = menu.departments;
-  const dispatch = useDispatch();
+  const showToast = useToast();
   const { user, isAuthenticated } = useSelector((state) => state.auth);
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef(null);
@@ -72,18 +72,15 @@ const Header = () => {
   useEffect(() => { setIsCartDrawerOpen(false); }, [pathname]);
 
   const handleLogout = async () => {
-    try {
-      ['geniezy_token', 'geniezy_user', 'geniezy_token_expiry'].forEach(k => localStorage.removeItem(k));
-      document.cookie = 'isLoggedIn=; path=/; max-age=0';
-      document.cookie = 'token=; path=/; max-age=0';
-      await clearAuthDB();
-      await clearCart();
-      dispatch(logout());
-      window.location.href = '/';
-    } catch (error) {
-      console.error('Logout failed:', error);
-    }
     setShowMenu(false);
+    try {
+      await signOut();
+    } catch {
+      showToast('We couldn’t sign you out. Check your connection and try again.', 'error');
+      return;
+    }
+    await clearCart().catch(() => {});
+    window.location.href = '/';
   };
 
   // Cart icon: on mobile → go to /cart page; on desktop → open drawer

@@ -8,7 +8,7 @@ export const metadata = {
 
 // Keep these rows in step with services/consent.js and the storage keys the site uses.
 const ESSENTIAL = [
-  ['Sign-in (cookies token and isLoggedIn; sign-in details in local storage)', 'Keeps you signed in', '30 days, or until you sign out'],
+  ['Sign-in (cookies __Host-oyk_session and oyk_in; your name and mobile number in local storage)', 'Keeps you signed in. The first cookie is your sign-in key: only our server can read it', '30 days, or until you sign out'],
   ['Cart (browser database)', 'Remembers what is in your cart', 'Until you empty the cart or clear site data'],
   ['Delivery location (local storage)', 'Shows what can be delivered to you and how fast', 'Until you change it'],
   ['Your cookie choice (local storage)', 'Remembers the choice you made in the cookie banner', 'Until you change it'],

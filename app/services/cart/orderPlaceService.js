@@ -1,5 +1,6 @@
 import api from '@/app/redux/services/apiService';
 import { noAnswer, untilAnswered } from '@/app/checkout/orderOnce';
+import { signedIn } from '@/app/services/session';
 
 
 
@@ -17,12 +18,9 @@ export const OrderService = {
 
     /** PayU form for an order group placed with payment_method "payu". way: the row picked at checkout; PayU's page opens on it. */
     payuStart: async (orderGroupId, way) => {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
-        if (!token) throw new Error('Please sign in again to pay.');
+        if (!signedIn()) throw new Error('Please sign in again to pay.');
         try {
-            const response = await api.post('/v1/shop/payments/payu/start', { order_group_id: orderGroupId, way }, {
-                headers: { Authorization: `Bearer ${token}` }
-            });
+            const response = await api.post('/v1/shop/payments/payu/start', { order_group_id: orderGroupId, way });
             if (!response.data?.success) throw new Error(response.data?.message || 'Could not start the payment');
             return response.data.data;
         } catch (error) {
@@ -48,12 +46,9 @@ export const OrderService = {
 
     /** Places the order; throws an Error carrying the server's message on failure. payload.request_id (orderOnce.js) makes a repeat harmless. */
     orderPlace: async (payload = {}) => {
-        const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
-        if (!token) throw new Error('Please sign in again to place your order.');
+        if (!signedIn()) throw new Error('Please sign in again to place your order.');
         try {
-            const response = await untilAnswered(() => api.post('/v1/shop/cart/checkout/placeorder', payload, {
-                headers: { Authorization: `Bearer ${token}` }
-            }));
+            const response = await untilAnswered(() => api.post('/v1/shop/cart/checkout/placeorder', payload));
             if (!response.data?.success) throw new Error(response.data?.message || 'Order placement failed');
             return response.data;
         } catch (error) {

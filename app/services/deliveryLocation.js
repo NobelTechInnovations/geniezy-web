@@ -161,11 +161,10 @@ export async function withPincode(place, pincode) {
 
 /** A signed-in buyer's saved addresses that have a point on the map; [] for guests. */
 export async function savedAddresses() {
-  const { tokenLive } = await import('./session');
-  const token = localStorage.getItem('geniezy_token');
-  if (!tokenLive(token)) return [];
+  const { signedIn } = await import('./session');
+  if (!signedIn()) return [];
   try {
-    const res = await (await shopApi()).get('/v1/shop/cart/checkout/addressinfo', { headers: { Authorization: `Bearer ${token}` } });
+    const res = await (await shopApi()).get('/v1/shop/cart/checkout/addressinfo');
     return (res.data?.data?.addresses || [])
       .filter((a) => a.location?.coordinates?.length === 2)
       .map((a) => ({

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { FiChevronLeft, FiMessageSquare } from "react-icons/fi";
 import { complaintApi } from "../../redux/services/apiService";
 import usePageTitle from "../../hooks/usePageTitle";
+import { signedIn } from "@/app/services/session";
 
 const STATUS = {
   open: { label: "Received", tone: "bg-gray-100 text-gray-700" },
@@ -86,8 +87,7 @@ function Complaints() {
     });
 
   useEffect(() => {
-    const token = typeof window !== "undefined" ? localStorage.getItem("geniezy_token") : null;
-    if (!token) {
+    if (!signedIn()) {
       router.push(`/login?redirect=${encodeURIComponent("/account/complaints" + (typeof window !== "undefined" ? window.location.search : ""))}`);
       return;
     }
