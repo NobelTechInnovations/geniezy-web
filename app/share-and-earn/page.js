@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { ChevronRight, Copy, Share2 } from "lucide-react";
+import LoadProblem from "../components/ui/LoadProblem";
 import usePageTitle from "../hooks/usePageTitle";
 import { accountApi, siteApi } from "../redux/services/apiService";
 import { loginUrl, signedIn as isSignedIn } from "../services/session";
@@ -97,9 +98,7 @@ export default function ShareAndEarnPage() {
         </section>
 
         {error && (
-          <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            {error} <button type="button" onClick={load} className="font-semibold underline">Try again</button>
-          </div>
+          <LoadProblem text={error} onRetry={load} className="mt-4" />
         )}
 
         {mine?.joined && (

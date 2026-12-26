@@ -1,9 +1,8 @@
 'use client';
 
-import { useEffect, useState, use } from "react";
+import { useCallback, useEffect, useState, use } from "react";
 import usePageTitle from "../../hooks/usePageTitle";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { FiChevronLeft, FiPackage, FiMapPin, FiCreditCard, FiHelpCircle, FiRotateCcw, FiXCircle, FiMessageSquare } from "react-icons/fi";
 import { orderApi } from "@/app/redux/services/apiService";
 import { DOOR_STATUSES, ORDER_STEPS, DELIVERY_TYPE, DeliveryBadge, stoppedHelp, isStopped, orderNow, rupees, statusLabel, stepIndex, shortDate, dateTime, waitsForPayment } from "@/app/shared/orderStatus";
@@ -14,7 +13,8 @@ import ReturnRequestDialog from "@/app/components/orders/ReturnRequestDialog";
 import KeepItemDialog from "@/app/components/orders/KeepItemDialog";
 import { useToast } from "@/app/components/ui/Toast";
 import { returnIsLive } from "@/app/shared/returns";
-import { loginUrl, signedIn } from "@/app/services/session";
+import useMine from "@/app/hooks/useMine";
+import LoadProblem from "@/app/components/ui/LoadProblem";
 import S3Image from "@/app/shared/utils/S3Image";
 import { OrderService } from "@/app/services/cart/orderPlaceService";
 
@@ -22,45 +22,17 @@ const pill = "min-h-11 px-5 text-sm";
 
 export default function OrderDetailPage({ params }) {
   const { orderId } = use(params);
-  const router = useRouter();
   const showToast = useToast();
-  const [order, setOrder] = useState(null);
+  const { data: order, setData: setOrder, error, load } = useMine(
+    useCallback(() => orderApi.getOrderDetail(orderId), [orderId]), "Could not load this order.");
   usePageTitle(order ? `Order #${order.order_number}` : null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [options, setOptions] = useState(null);
   const [dialog, setDialog] = useState(null); // 'cancel' | 'return' | 'keep'
   const [paying, setPaying] = useState(false);
 
   useEffect(() => {
-    if (!signedIn()) {
-      router.push(`/login?redirect=${encodeURIComponent(`/orders/${orderId}`)}`);
-      return;
-    }
-
-    const fetchOrder = async () => {
-      try {
-        setLoading(true);
-        const response = await orderApi.getOrderDetail(orderId);
-        if (response.success) {
-          setOrder(response.data);
-        } else {
-          setError(response.message || "Order not found");
-        }
-      } catch (err) {
-        if (err.response?.status === 401) {
-          router.push(loginUrl(window.location.pathname + window.location.search));
-          return;
-        }
-        setError(err.response?.data?.message || "Order not found");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (orderId) fetchOrder();
     orderApi.getOptions().then((r) => r?.success && setOptions(r.data)).catch(() => {});
-  }, [orderId, router]);
+  }, []);
 
   // On its way to the buyer or back to the shop: the page follows by itself while it is being looked at.
   const live = DOOR_STATUSES.includes(order?.status) || returnIsLive(order);
@@ -73,7 +45,7 @@ export default function OrderDetailPage({ params }) {
     const timer = setInterval(look, 30000);
     document.addEventListener("visibilitychange", look);
     return () => { clearInterval(timer); document.removeEventListener("visibilitychange", look); };
-  }, [live, orderId]);
+  }, [live, orderId, setOrder]);
 
   // ?action=return from the orders list opens the return form straight away.
   useEffect(() => {
@@ -83,7 +55,7 @@ export default function OrderDetailPage({ params }) {
     if (action === "cancel" && order.actions?.can_cancel) setDialog("cancel");
   }, [order]);
 
-  if (loading) {
+  if (!order && !error) {
     return (
       <main className="bg-canvas min-h-screen">
         <div className="container mx-auto max-w-5xl px-4 py-6 animate-pulse" aria-busy="true" aria-label="Loading order">
@@ -95,11 +67,11 @@ export default function OrderDetailPage({ params }) {
     );
   }
 
-  if (error || !order) {
+  if (error) {
     return (
-      <main className="bg-canvas min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <p role="alert" className="mb-4 text-sm text-red-700">{error || "Order not found"}</p>
+      <main className="bg-canvas min-h-screen">
+        <div className="container mx-auto max-w-5xl px-4 py-6">
+          <LoadProblem text={error} onRetry={load} className="mb-4" />
           <Link href="/orders" className="btn-plain min-h-11 px-5 text-sm">Back to orders</Link>
         </div>
       </main>

@@ -1,8 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { FiHeart, FiX } from "react-icons/fi";
 import { wishlistApi } from "../redux/services/apiService";
 import { getProductRoute } from "../shared/utils/getProductRoute";
@@ -11,7 +9,8 @@ import S3Image from "../shared/utils/S3Image";
 import { CARD_SIZES } from "../shared/photo";
 import Skeleton from "../components/ui/Skeleton";
 import { useToast } from "../components/ui/Toast";
-import { loginUrl, signedIn } from "../services/session";
+import LoadProblem from "../components/ui/LoadProblem";
+import useMine from "../hooks/useMine";
 
 /**
  * Minimal wishlist page (Phase 4, M9) — intentionally simple, per plan: a
@@ -21,35 +20,8 @@ import { loginUrl, signedIn } from "../services/session";
  * avoids a cross-database join on read.
  */
 export default function WishlistPage() {
-  const router = useRouter();
   const showToast = useToast();
-  const [items, setItems] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    if (!signedIn()) {
-      router.push(loginUrl(window.location.pathname + window.location.search));
-      return;
-    }
-
-    wishlistApi.list()
-      .then((res) => {
-        if (res.success) {
-          setItems(res.data || []);
-        } else {
-          setError(res.message || "Failed to load wishlist");
-        }
-      })
-      .catch((err) => {
-        if (err.response?.status === 401) {
-          router.push(loginUrl(window.location.pathname + window.location.search));
-        } else {
-          setError("Failed to load wishlist");
-        }
-      })
-      .finally(() => setLoading(false));
-  }, [router]);
+  const { data: items, setData: setItems, error, load } = useMine(wishlistApi.list, "Could not load your wishlist.");
 
   const handleRemove = async (item) => {
     // Optimistic — a wishlist remove failing silently and leaving a stale
@@ -69,7 +41,7 @@ export default function WishlistPage() {
         <FiHeart className="text-brand" aria-hidden="true" /> Your wishlist
       </h1>
 
-      {loading && (
+      {!items && !error && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 2xl:grid-cols-6">
           {Array.from({ length: 5 }).map((_, i) => (
             <Skeleton key={i} className="h-64" rounded="rounded-2xl" />
@@ -77,11 +49,9 @@ export default function WishlistPage() {
         </div>
       )}
 
-      {!loading && error && (
-        <p role="alert" className="card p-6 text-center text-sm text-red-700">{error}</p>
-      )}
+      {error && <LoadProblem text={error} onRetry={load} />}
 
-      {!loading && !error && items.length === 0 && (
+      {!error && items?.length === 0 && (
         <div className="card flex flex-col items-center justify-center px-6 py-16 text-center">
           <FiHeart className="mb-3 h-10 w-10 text-gray-400" aria-hidden="true" />
           <p className="mb-5 text-sm text-gray-600">Your wishlist is empty. Tap the heart on a product to keep it here.</p>
@@ -89,7 +59,7 @@ export default function WishlistPage() {
         </div>
       )}
 
-      {!loading && !error && items.length > 0 && (
+      {!error && items?.length > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 2xl:grid-cols-6">
           {items.map((item) => (
             <div key={item._id} className="relative flex flex-col rounded-xl border border-gray-200 bg-white p-2.5 transition-shadow hover:border-gray-300 hover:shadow-md">

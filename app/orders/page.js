@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { FiCreditCard, FiPackage, FiChevronRight, FiSearch, FiRotateCcw, FiXCircle, FiExternalLink } from "react-icons/fi";
 import { orderApi } from "../redux/services/apiService";
 import { DeliveryBadge, isStopped, orderNow, rupees, shortDate, statusLabel, returnStage, waitsForPayment } from "../shared/orderStatus";
 import usePageTitle from "../hooks/usePageTitle";
-import { signedIn } from "@/app/services/session";
+import useMine from "../hooks/useMine";
+import LoadProblem from "../components/ui/LoadProblem";
 import S3Image from "@/app/shared/utils/S3Image";
 
 const RETURN_STATUSES = ["return_requested", "return_in_process", "return_rejected", "returned", "refunded"];
@@ -38,41 +38,11 @@ function statusLine(order) {
 
 export default function OrdersPage() {
   usePageTitle("Your orders");
-  const router = useRouter();
-  const [orders, setOrders] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const { data, error, load } = useMine(orderApi.getMyOrders, "Could not load your orders.");
+  const orders = useMemo(() => data || [], [data]);
+  const loading = !data && !error;
   const [tab, setTab] = useState("all");
   const [query, setQuery] = useState("");
-
-  useEffect(() => {
-    if (!signedIn()) {
-      router.push("/login?redirect=/orders");
-      return;
-    }
-
-    const fetchOrders = async () => {
-      try {
-        setLoading(true);
-        const response = await orderApi.getMyOrders();
-        if (response.success) {
-          setOrders(response.data || []);
-        } else {
-          setError(response.message || "Failed to load orders");
-        }
-      } catch (err) {
-        if (err.response?.status === 401) {
-          router.push("/login?redirect=/orders");
-          return;
-        }
-        setError(err.response?.data?.message || "Failed to load orders");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchOrders();
-  }, [router]);
 
   const counts = useMemo(() => Object.fromEntries(TABS.map((t) => [t.key, orders.filter(t.match).length])), [orders]);
   const shown = useMemo(() => {
@@ -140,9 +110,7 @@ export default function OrdersPage() {
             ))}
           </div>
         ) : error ? (
-          <div className="card p-6 text-center text-red-600 text-sm" role="alert">
-            {error}
-          </div>
+          <LoadProblem text={error} onRetry={load} />
         ) : orders.length === 0 ? (
           <div className="card flex flex-col items-center py-16 text-center">
             <FiPackage className="text-5xl text-gray-300 mb-4" aria-hidden="true" />

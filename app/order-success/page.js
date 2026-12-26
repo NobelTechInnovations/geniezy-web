@@ -1,76 +1,43 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useMemo } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { FiCheckCircle } from 'react-icons/fi';
 import SponsoredSpace from '../components/ads/SponsoredSpace';
 import { orderApi } from '../redux/services/apiService';
-import { loginUrl, signedIn } from '../services/session';
+import useMine from '../hooks/useMine';
+import LoadProblem from '../components/ui/LoadProblem';
+import Skeleton from '../components/ui/Skeleton';
 import { placedMoney } from '../shared/payment';
 import { ORDER_STEPS, DeliveryBadge, stoppedHelp, isStopped, statusLabel, statusTone, stepIndex } from '../shared/orderStatus';
 
 const TONE = { good: 'text-brand', wait: 'text-amber-800', plain: 'text-gray-600' };
 
+/** One checkout can be several orders, one for each shop: those of the checkout just paid for (back from PayU), else of the newest. */
+function ofOneCheckout(all) {
+  const wanted = new URLSearchParams(window.location.search).get('group');
+  const group = all.some((o) => o.order_group_id === wanted) ? wanted : all[0]?.order_group_id;
+  return group ? all.filter((o) => o.order_group_id === group) : all.slice(0, 1);
+}
+
 export default function OrderSuccess() {
-  const router = useRouter();
-  const [orders, setOrders] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const { data, error, load } = useMine(orderApi.getMyOrders, 'We couldn’t load your order. If you placed it, it is safe.');
+  const orders = useMemo(() => data && ofOneCheckout(data), [data]);
 
-  useEffect(() => {
-    if (!signedIn()) {
-      router.push(loginUrl(window.location.pathname + window.location.search));
-      return;
-    }
-
-    const fetchLatestOrder = async () => {
-      try {
-        setLoading(true);
-        const response = await orderApi.getMyOrders();
-        if (response.success && response.data?.length > 0) {
-          // getMyOrders is sorted newest-first. A single checkout can split
-          // into several orders (one per seller) — show every order that
-          // shares the most recent order_group_id together.
-          // Back from PayU: show the checkout that was just paid for.
-          const wanted = new URLSearchParams(window.location.search).get('group');
-          const latestGroupId = (wanted && response.data.some((o) => o.order_group_id === wanted)) ? wanted : response.data[0].order_group_id;
-          const latestOrders = latestGroupId
-            ? response.data.filter((o) => o.order_group_id === latestGroupId)
-            : [response.data[0]];
-          setOrders(latestOrders);
-        } else {
-          setError('No recent order found');
-        }
-      } catch (err) {
-        if (err.response?.status === 401) {
-          router.push(loginUrl(window.location.pathname + window.location.search));
-          return;
-        }
-        setError(err.response?.data?.message || 'Could not load your order');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchLatestOrder();
-  }, [router]);
-
-  if (loading) {
+  if (!orders?.length) {
     return (
-      <main className="bg-canvas min-h-screen flex items-center justify-center">
-        <div role="status" className="text-sm text-gray-600">Loading your order…</div>
-      </main>
-    );
-  }
-
-  if (error || !orders) {
-    return (
-      <main className="bg-canvas min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <p className="mb-4 text-sm text-gray-600">{error}</p>
-          <Link href="/orders" className="btn-plain min-h-11 px-5 text-sm">View your orders</Link>
-        </div>
+      <main className="bg-canvas min-h-screen">
+        {!orders && !error ? (
+          <div className="container mx-auto max-w-5xl px-4 py-6" aria-busy="true" aria-label="Loading your order">
+            <Skeleton className="mb-5 h-56" rounded="rounded-2xl" />
+            <Skeleton className="h-48" rounded="rounded-2xl" />
+          </div>
+        ) : (
+          <div className="container mx-auto max-w-5xl px-4 py-6">
+            {error ? <LoadProblem text={error} onRetry={load} /> : <p className="card p-6 text-center text-sm text-gray-600">You have no orders yet.</p>}
+            <Link href="/orders" className="btn-plain mt-4 min-h-11 px-5 text-sm">View your orders</Link>
+          </div>
+        )}
       </main>
     );
   }

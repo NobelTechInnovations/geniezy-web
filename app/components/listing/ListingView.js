@@ -14,6 +14,7 @@ import { locationLabel } from '../../services/deliveryLocation';
 import FilterPanel from './FilterPanel';
 import GroceryView, { menuPathOf } from './GroceryView';
 import ScrollArea from '../ui/ScrollArea';
+import LoadProblem from '../ui/LoadProblem';
 import Pagination from './Pagination';
 import { categoryApi, searchApi, eventApi } from '../../redux/services/apiService';
 import { getAnonymousId } from '../../services/browsingHistory/anonymousId';
@@ -326,10 +327,7 @@ export default function ListingView({ mode, categoryId = null, query = '', onCat
             ))}
 
             {error && error !== 'notfound' && (
-              <div role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                {error}{' '}
-                <button type="button" onClick={() => setRetry((n) => n + 1)} className="font-semibold underline">Try again</button>
-              </div>
+              <LoadProblem text={error} onRetry={() => setRetry((n) => n + 1)} className="mt-3" />
             )}
 
             {/* Sponsored: a strip above the results and a few labelled cards among them */}

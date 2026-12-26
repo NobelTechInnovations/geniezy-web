@@ -26,6 +26,7 @@ import EarnStrip from '../common/EarnStrip';
 import LocationPrompt from '../common/LocationPrompt';
 import { locationLabel } from '../../services/deliveryLocation';
 import ScrollArea from '../ui/ScrollArea';
+import LoadProblem from '../ui/LoadProblem';
 import FilterPanel from './FilterPanel';
 import Pagination from './Pagination';
 import { SORT_OPTIONS, PAGE_SIZE, splitList, placeAds, withAds } from './listingQuery';
@@ -560,10 +561,7 @@ export default function GroceryView({
             )}
 
             {error && error !== 'notfound' && (
-              <div role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-                {error}{' '}
-                <button type="button" onClick={onRetry} className="font-semibold underline">Try again</button>
-              </div>
+              <LoadProblem text={error} onRetry={onRetry} className="mt-3" />
             )}
 
             {/* Sponsored: a strip above the results and a few labelled cards among them */}

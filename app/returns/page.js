@@ -2,37 +2,25 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { FiChevronLeft, FiChevronRight, FiPackage, FiRotateCcw } from "react-icons/fi";
 import { orderApi } from "../redux/services/apiService";
 import { ReturnSteps } from "../components/orders/OrderPanels";
 import { REFUND_REASON, mainRefund, refundMethodText, returnStage, rupees, shortDate } from "../shared/orderStatus";
 import { returnLine, returnNow } from "../shared/returns";
 import usePageTitle from "../hooks/usePageTitle";
-import { signedIn } from "@/app/services/session";
+import useMine from "../hooks/useMine";
+import LoadProblem from "../components/ui/LoadProblem";
 import S3Image from "@/app/shared/utils/S3Image";
 
 /** The buyer's returns and refunds (cancellation refunds included), newest first. */
 export default function ReturnsPage() {
   usePageTitle("Returns & refunds");
-  const router = useRouter();
-  const [orders, setOrders] = useState(null);
-  const [error, setError] = useState(null);
+  const { data: orders, error, load } = useMine(orderApi.getMyReturns, "Could not load your returns.");
   const [options, setOptions] = useState(null);
 
   useEffect(() => {
-    if (!signedIn()) {
-      router.push("/login?redirect=/returns");
-      return;
-    }
-    orderApi.getMyReturns()
-      .then((r) => (r?.success ? setOrders(r.data || []) : setError(r?.message || "Could not load your returns")))
-      .catch((err) => {
-        if (err.response?.status === 401) return router.push("/login?redirect=/returns");
-        setError(err.response?.data?.message || "Could not load your returns");
-      });
     orderApi.getOptions().then((r) => r?.success && setOptions(r.data)).catch(() => {});
-  }, [router]);
+  }, []);
 
   return (
     <main className="bg-canvas min-h-screen">
@@ -50,7 +38,7 @@ export default function ReturnsPage() {
 
         <div className="mt-5">
           {error ? (
-            <p role="alert" className="card p-6 text-center text-sm text-red-600">{error}</p>
+            <LoadProblem text={error} onRetry={load} />
           ) : !orders ? (
             <div className="space-y-4" aria-busy="true" aria-label="Loading returns">
               {[0, 1].map((i) => <div key={i} className="h-36 animate-pulse rounded-2xl bg-gray-100" />)}

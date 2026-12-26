@@ -25,6 +25,7 @@ import OyklaneSpace from '@/app/components/ads/OyklaneSpace';
 import { categoryWords } from '@/app/shared/oyklaneAds';
 import { cartService } from '@/app/services/cart/cartService';
 import { createSwitch } from '@/app/shared/atOnce';
+import { reason } from '@/app/shared/reason';
 import { setAdding } from '@/app/gp/cart/adding';
 import ProductSkeleton from '@/app/components/product-detail/ProductSkeleton';
 import { wishlistApi } from '@/app/redux/services/apiService';
@@ -248,7 +249,7 @@ const ProductPage = ({ params }) => {
       if (!isLatest()) return;
       request.current = { key: '', promise: null };
       // 404: not sold here (any more); the page says so instead of reporting a fault.
-      setError(error.response?.status === 404 ? null : (error.response?.data?.message || error.message || 'Failed to load product data'));
+      setError(error.response?.status === 404 ? null : reason(error, 'Check your connection and try again.'));
       shown.current = null;
       setProductData(null); // Clear data on error
       setProductImages([]); // Clear images on error
@@ -420,7 +421,10 @@ const ProductPage = ({ params }) => {
         <div role="alert" className="card max-w-sm p-8 text-center">
           <h1 className="text-lg font-semibold text-gray-900">We couldn&apos;t load this product</h1>
           <p className="mb-5 mt-1 text-sm text-gray-600">{error}</p>
-          <Link href="/" className="btn h-11 px-6 text-sm">Back to home</Link>
+          <div className="flex flex-wrap justify-center gap-3">
+            <button type="button" onClick={() => window.location.reload()} className="btn h-11 px-6 text-sm">Try again</button>
+            <Link href="/" className="btn-plain h-11 px-6 text-sm">Back to home</Link>
+          </div>
         </div>
       </main>
     );

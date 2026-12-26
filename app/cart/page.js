@@ -15,6 +15,7 @@ import { adApi, eventApi } from '../redux/services/apiService';
 import { getLocationFromLocalStorage } from '../services/deliveryLocation';
 import { getAnonymousId } from '../services/browsingHistory/anonymousId';
 import Skeleton from '../components/ui/Skeleton';
+import LoadProblem from '../components/ui/LoadProblem';
 import { useToast } from '../components/ui/Toast';
 import { loginUrl, signedIn as isSignedIn } from '../services/session';
 import { cartStop } from '../shared/control';
@@ -258,10 +259,7 @@ export default function CartPage() {
             </div>
 
             {error && (
-              <p role="alert" className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
-                {error}{' '}
-                <button type="button" onClick={load} className="font-semibold underline">Try again</button>
-              </p>
+              <LoadProblem text={error} onRetry={load} className="mt-3" />
             )}
 
             {active.length === 0 ? (

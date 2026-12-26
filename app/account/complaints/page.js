@@ -2,11 +2,12 @@
 
 import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { FiChevronLeft, FiMessageSquare } from "react-icons/fi";
 import { complaintApi } from "../../redux/services/apiService";
 import usePageTitle from "../../hooks/usePageTitle";
-import { signedIn } from "@/app/services/session";
+import useMine from "../../hooks/useMine";
+import LoadProblem from "../../components/ui/LoadProblem";
 
 const STATUS = {
   open: { label: "Received", tone: "bg-gray-100 text-gray-700" },
@@ -68,10 +69,8 @@ export default function ComplaintsPage() {
 
 function Complaints() {
   usePageTitle("Complaints");
-  const router = useRouter();
   const params = useSearchParams();
-  const [items, setItems] = useState(null);
-  const [error, setError] = useState(null);
+  const { data: items, setData: setItems, error, load } = useMine(complaintApi.list, "Could not load your complaints.");
   const [categories, setCategories] = useState([]);
   const [showForm, setShowForm] = useState(Boolean(params.get("new") || params.get("order")));
   const [form, setForm] = useState({ category: params.get("order") ? "order" : "other", subject: "", details: "", order_number: params.get("order") || "" });
@@ -79,21 +78,9 @@ function Complaints() {
   const [notice, setNotice] = useState(null);
   const [openRef, setOpenRef] = useState(params.get("ref"));
 
-  const load = () => complaintApi.list()
-    .then((r) => (r?.success ? setItems(r.data || []) : setError(r?.message || "Could not load your complaints")))
-    .catch((err) => {
-      if (err.response?.status === 401) return router.push("/login?redirect=/account/complaints");
-      setError(err.response?.data?.message || "Could not load your complaints");
-    });
-
   useEffect(() => {
-    if (!signedIn()) {
-      router.push(`/login?redirect=${encodeURIComponent("/account/complaints" + (typeof window !== "undefined" ? window.location.search : ""))}`);
-      return;
-    }
-    load();
     complaintApi.options().then((r) => r?.success && setCategories(r.data.categories || [])).catch(() => {});
-  }, [router]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -170,7 +157,7 @@ function Complaints() {
 
         <div className="mt-5">
           {error ? (
-            <p role="alert" className="card p-6 text-center text-sm text-red-600">{error}</p>
+            <LoadProblem text={error} onRetry={load} />
           ) : !items ? (
             <div className="space-y-3" aria-busy="true">{[0, 1].map((i) => <div key={i} className="h-24 animate-pulse rounded-2xl bg-gray-100" />)}</div>
           ) : items.length === 0 ? (

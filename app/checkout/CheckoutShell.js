@@ -8,6 +8,7 @@ import Logo from '../components/brand/Logo';
 import { useRouter } from 'next/navigation';
 import { loginUrl, signedIn } from '../services/session';
 import { at } from '../services/cart/cartService';
+import { reason } from '../shared/reason';
 
 // Create context for checkout data
 export const CheckoutContext = createContext();
@@ -51,13 +52,13 @@ export default function CheckoutShell({ children }) {
           setCheckoutData(checkoutResponse.data.data);
           setAddressData(addressResponse.data.data);
         } else {
-          setError('Failed to fetch data');
+          setError('Please try again in a moment.');
         }
       } catch (err) {
         if (err.response?.status === 401) {
           router.replace(loginUrl(`/checkout${window.location.search}`));
         } else {
-          setError(err.message || 'Failed to fetch data');
+          setError(reason(err, 'Check your connection and try again.'));
         }
       } finally {
         setLoading(false);
