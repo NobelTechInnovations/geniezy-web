@@ -97,13 +97,13 @@ function FeatureCarousel({ slides, onOpen, stacked }) {
               </div>
               <div className={`relative flex w-[40%] shrink-0 gap-2.5 pb-6 sm:w-[38%] ${stacked ? 'lg:mt-4 lg:min-h-0 lg:w-auto lg:flex-1 lg:items-end lg:gap-3 lg:pb-7' : 'lg:w-[42%]'}`}>
                 <div className={`h-full min-h-0 flex-[2] overflow-hidden rounded-2xl bg-white p-2 ${stacked ? 'lg:max-h-[260px]' : ''}`}>
-                  <S3Image src={s.images[0]} alt="" className={PHOTO} objectFit="contain" />
+                  <S3Image src={s.images[0]} alt="" sizes="(min-width: 1024px) 260px, 170px" first={i === 0} className={PHOTO} objectFit="contain" />
                 </div>
                 {s.images.length > 1 && (
                   <div className={`hidden h-full max-h-[260px] min-h-0 flex-1 flex-col gap-3 ${stacked ? 'lg:flex' : ''}`}>
                     {s.images.slice(1, 3).map((img, k) => (
                       <div key={`${img}-${k}`} className="min-h-0 flex-1 overflow-hidden rounded-xl bg-white p-1.5">
-                        <S3Image src={img} alt="" className={PHOTO} objectFit="contain" />
+                        <S3Image src={img} alt="" sizes="130px" className={PHOTO} objectFit="contain" />
                       </div>
                     ))}
                   </div>
@@ -198,7 +198,7 @@ function TallTile({ tile, tone, onOpen }) {
         <p className="relative mt-1 text-[22px] font-bold leading-[1.05] tracking-tight sm:text-[25px] xl:text-[28px]">{tile.kicker}</p>
         <h3 className="relative mt-0.5 truncate text-[13.5px] font-semibold text-white/95 sm:text-[15px]">{tile.title}</h3>
         <div className="relative mt-3 min-h-0 flex-1 overflow-hidden rounded-xl bg-white p-2">
-          <S3Image src={tile.images[0]} alt="" className={PHOTO} objectFit="contain" />
+          <S3Image src={tile.images[0]} alt="" sizes="220px" className={PHOTO} objectFit="contain" />
         </div>
       </Link>
     </li>
@@ -221,7 +221,7 @@ function SmallTile({ tile, tone, onOpen }) {
         </p>
         <h3 className="mt-0.5 truncate text-[12.5px] font-medium text-gray-700 group-hover:text-brand">{today ? `${tile.title} from stores near you` : tile.title}</h3>
         <div className="mt-2 min-h-0 flex-1 overflow-hidden rounded-xl bg-white p-1.5">
-          <S3Image src={tile.images[0]} alt="" className={PHOTO} objectFit="contain" />
+          <S3Image src={tile.images[0]} alt="" sizes="120px" className={PHOTO} objectFit="contain" />
         </div>
       </Link>
     </li>

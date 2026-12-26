@@ -8,6 +8,7 @@ import { wishlistApi } from "../redux/services/apiService";
 import { getProductRoute } from "../shared/utils/getProductRoute";
 import { formatIndianPrice } from "../shared/utils/priceFormat";
 import S3Image from "../shared/utils/S3Image";
+import { CARD_SIZES } from "../shared/photo";
 import Skeleton from "../components/ui/Skeleton";
 import { useToast } from "../components/ui/Toast";
 import { loginUrl, signedIn } from "../services/session";
@@ -111,7 +112,7 @@ export default function WishlistPage() {
                 className="flex flex-col flex-1"
               >
                 <div className="mb-2.5 aspect-square overflow-hidden rounded-lg bg-tile">
-                  <S3Image src={item.productDetails?.image} alt="" className="h-full w-full p-2.5" imgClassName="mix-blend-multiply" />
+                  <S3Image src={item.productDetails?.image} alt="" sizes={CARD_SIZES} className="h-full w-full p-2.5" imgClassName="mix-blend-multiply" />
                 </div>
                 <h3 className="mb-1 line-clamp-2 text-[13.5px] leading-5 text-gray-800">
                   {item.productDetails?.title}

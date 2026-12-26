@@ -8,6 +8,7 @@ import { orderApi } from "../redux/services/apiService";
 import { DeliveryBadge, isStopped, orderNow, rupees, shortDate, statusLabel, returnStage, waitsForPayment } from "../shared/orderStatus";
 import usePageTitle from "../hooks/usePageTitle";
 import { signedIn } from "@/app/services/session";
+import S3Image from "@/app/shared/utils/S3Image";
 
 const RETURN_STATUSES = ["return_requested", "return_in_process", "return_rejected", "returned", "refunded"];
 const TABS = [
@@ -192,10 +193,7 @@ export default function OrdersPage() {
                       <div className="flex -space-x-3 shrink-0">
                         {items.slice(0, 3).map((it, i) => (
                           <div key={it._id || i} className="w-16 h-16 rounded-xl bg-white border border-gray-200 overflow-hidden flex items-center justify-center">
-                            {it.product_instance?.image
-                              // eslint-disable-next-line @next/next/no-img-element
-                              ? <img src={it.product_instance.image} alt="" className="w-full h-full object-contain" />
-                              : <FiPackage className="text-brand text-xl" aria-hidden="true" />}
+                            <S3Image src={it.product_instance?.image} alt="" sizes="64px" className="w-full h-full" fallback={<FiPackage className="text-brand text-xl" aria-hidden="true" />} />
                           </div>
                         ))}
                       </div>

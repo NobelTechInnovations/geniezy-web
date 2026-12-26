@@ -292,10 +292,10 @@ export default function DeliveryCategoryClient({ slug, title }) {
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5 2xl:grid-cols-6">
           {sponsored.map((product, i) => (
-            <ProductCard key={`ad-${product._id}-${product.sku || ''}`} product={product} onCardClick={() => trackSponsored(product, i)} />
+            <ProductCard key={`ad-${product._id}-${product.sku || ''}`} product={product} first={i < 4} onCardClick={() => trackSponsored(product, i)} />
           ))}
-          {products.map((product) => (
-            <ProductCard key={`${product._id}-${product.sku || ''}`} product={product} />
+          {products.map((product, i) => (
+            <ProductCard key={`${product._id}-${product.sku || ''}`} product={product} first={sponsored.length + i < 4} />
           ))}
         </div>
       )}

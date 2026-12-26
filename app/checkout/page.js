@@ -49,7 +49,7 @@ function Item({ item }) {
   return (
     <div className="flex items-start gap-4 border-t border-gray-200 py-3 first:border-t-0">
       <div className="h-20 w-20 flex-shrink-0 overflow-hidden rounded-sm border border-gray-200 bg-white">
-        <S3Image src={product.thumbnail || ''} alt="" className="h-full w-full p-1" objectFit="contain" imgClassName="mix-blend-multiply" />
+        <S3Image src={product.thumbnail || ''} alt="" sizes="80px" className="h-full w-full p-1" objectFit="contain" imgClassName="mix-blend-multiply" />
       </div>
       <div className="min-w-0 flex-1">
         <h3 className="line-clamp-2 text-[15px] text-gray-900">{product.title || 'Product'}</h3>

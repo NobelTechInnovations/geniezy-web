@@ -15,6 +15,7 @@ import KeepItemDialog from "@/app/components/orders/KeepItemDialog";
 import { useToast } from "@/app/components/ui/Toast";
 import { returnIsLive } from "@/app/shared/returns";
 import { loginUrl, signedIn } from "@/app/services/session";
+import S3Image from "@/app/shared/utils/S3Image";
 import { OrderService } from "@/app/services/cart/orderPlaceService";
 
 const pill = "min-h-11 px-5 text-sm";
@@ -387,12 +388,7 @@ export default function OrderDetailPage({ params }) {
                 >
                   <div className="flex items-center gap-4 min-w-0">
                     <div className="w-16 h-16 shrink-0 rounded-xl bg-tile flex items-center justify-center overflow-hidden">
-                      {item.product_instance?.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={item.product_instance.image} alt="" className="w-full h-full object-contain" />
-                      ) : (
-                        <FiPackage className="text-2xl text-gray-300" aria-hidden="true" />
-                      )}
+                      <S3Image src={item.product_instance?.image} alt="" sizes="64px" className="w-full h-full" fallback={<FiPackage className="text-2xl text-gray-300" aria-hidden="true" />} />
                     </div>
                     <div className="min-w-0">
                       <p className="font-medium text-gray-900 text-sm">{item.product_instance?.name || "Product"}</p>

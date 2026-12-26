@@ -76,7 +76,7 @@ export default function OptionPicker({ variations, selected, onSelect, mainImage
                     <button key={value} type="button" title={value} aria-label={label} aria-pressed={on} onClick={() => pick(name, value)} className={`flex w-[76px] flex-col overflow-hidden rounded-[10px] border p-1 text-center ${look}`}>
                       <span className="block h-[60px] w-full overflow-hidden rounded-md bg-tile">
                         {photos[i] ? (
-                          <S3Image src={photos[i]} alt="" className={`h-full w-full ${soldOut ? 'opacity-50' : ''}`} objectFit="contain" imgClassName="mix-blend-multiply" />
+                          <S3Image src={photos[i]} alt="" sizes="96px" className={`h-full w-full ${soldOut ? 'opacity-50' : ''}`} objectFit="contain" imgClassName="mix-blend-multiply" />
                         ) : null}
                       </span>
                       <span className={`mt-1 block truncate px-0.5 text-[12px] font-medium leading-4 ${soldOut ? 'text-gray-500' : 'text-gray-900'}`}>{value}</span>

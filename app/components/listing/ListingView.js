@@ -343,10 +343,11 @@ export default function ListingView({ mode, categoryId = null, query = '', onCat
                 <div className={GRID}>{Array.from({ length: 12 }).map((_, i) => <ProductCardSkeleton key={i} />)}</div>
               ) : total > 0 ? (
                 <div className={GRID}>
-                  {withAds(data.products, ads.inGrid).map(({ product, position }) => (
+                  {withAds(data.products, ads.inGrid).map(({ product, position }, i) => (
                     <ProductCard
                       key={`${position ? '' : 'ad-'}${product._id}-${product.sku || ''}`}
                       product={product}
+                      first={i < 4}
                       onCardClick={(p) => (position ? trackClick(p, (page - 1) * PAGE_SIZE + position) : trackClick(p, null, 'sponsored'))}
                     />
                   ))}

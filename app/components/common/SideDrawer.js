@@ -90,6 +90,7 @@ const SideDrawer = ({ isOpen, onClose, cartItems }) => {
                       <S3Image
                         src={image}
                         alt={name}
+                        sizes="64px"
                         className="h-full w-full"
                         objectFit="contain"
                       />

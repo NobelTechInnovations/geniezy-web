@@ -43,7 +43,7 @@ function OyklaneCard({ ad, label = false }) {
     >
       {ad.image && (
         <span className="block h-[76px] w-[76px] shrink-0 overflow-hidden rounded-lg bg-tile">
-          <S3Image src={ad.image} alt="" className="h-full w-full" objectFit="cover" />
+          <S3Image src={ad.image} alt="" sizes="76px" className="h-full w-full" objectFit="cover" />
         </span>
       )}
       <span className="min-w-0 flex-1">

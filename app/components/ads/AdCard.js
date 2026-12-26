@@ -29,7 +29,7 @@ export function AdCard({ product, small = false }) {
   return (
     <Link href={hrefOf(product)} onClick={report} className={`group flex h-full min-w-0 gap-3 rounded-xl border border-gray-200 bg-white hover:border-gray-300 hover:shadow-md ${small ? 'p-2' : 'p-2.5'}`}>
       <span className={`block shrink-0 overflow-hidden rounded-lg bg-tile ${small ? 'h-[68px] w-[68px]' : 'h-24 w-24 xl:h-[104px] xl:w-[104px]'}`}>
-        <S3Image src={product.images?.[0]?.thumbnail_image} alt="" className="h-full w-full p-1.5" objectFit="contain" imgClassName="mix-blend-multiply" />
+        <S3Image src={product.images?.[0]?.thumbnail_image} alt="" sizes={small ? '68px' : '104px'} className="h-full w-full p-1.5" objectFit="contain" imgClassName="mix-blend-multiply" />
       </span>
       <span className="flex min-w-0 flex-1 flex-col justify-center">
         {!small && product.brand && <span className="truncate text-[12.5px] font-semibold leading-5 text-gray-900">{product.brand}</span>}
@@ -57,7 +57,7 @@ export function AdSpotlight({ product }) {
   return (
     <Link href={hrefOf(product)} onClick={report} className="card group flex w-full max-w-[540px] items-center gap-3 p-2.5 hover:border-gray-300 hover:shadow-md">
       <span className="block h-[76px] w-[76px] shrink-0 overflow-hidden rounded-lg bg-tile">
-        <S3Image src={product.images?.[0]?.thumbnail_image} alt="" className="h-full w-full p-1.5" objectFit="contain" imgClassName="mix-blend-multiply" />
+        <S3Image src={product.images?.[0]?.thumbnail_image} alt="" sizes="76px" className="h-full w-full p-1.5" objectFit="contain" imgClassName="mix-blend-multiply" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[11px] leading-4 text-gray-500">
@@ -85,7 +85,7 @@ export function AdChip({ product }) {
   return (
     <Link href={hrefOf(product)} onClick={report} title={product.title} className="group flex h-9 w-52 items-center gap-2 rounded-lg border border-gray-200 bg-white pl-1 pr-2.5 hover:border-gray-300 hover:bg-gray-50 lg:w-60">
       <span className="block h-7 w-7 shrink-0 overflow-hidden rounded-md bg-tile">
-        <S3Image src={product.images?.[0]?.thumbnail_image} alt="" className="h-full w-full p-0.5" objectFit="contain" imgClassName="mix-blend-multiply" />
+        <S3Image src={product.images?.[0]?.thumbnail_image} alt="" sizes="28px" className="h-full w-full p-0.5" objectFit="contain" imgClassName="mix-blend-multiply" />
       </span>
       <span className="min-w-0 flex-1 leading-none">
         <span className="block text-[10px] leading-3 text-gray-500">Sponsored</span>

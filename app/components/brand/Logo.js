@@ -5,5 +5,5 @@
  */
 export default function Logo({ className = 'h-9 w-auto', tone = 'light' }) {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={tone === 'dark' ? '/oykloom-logo-white.svg' : '/oykloom-logo.svg'} alt="shop oykloom" width="1700" height="519" className={className} />;
+  return <img src={tone === 'dark' ? '/oykloom-logo-white.svg' : '/oykloom-logo.svg'} alt="shop oykloom" width="1700" height="519" loading="eager" className={className} />;
 }

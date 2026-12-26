@@ -7,6 +7,7 @@ import {
   ShoppingBag, SlidersHorizontal, X, Zap,
 } from 'lucide-react';
 import S3Image from '@/app/shared/utils/S3Image';
+import { CARD_SIZES } from '@/app/shared/photo';
 import { formatRupees } from '@/app/shared/utils/priceFormat';
 import { getProductRoute } from '@/app/shared/utils/getProductRoute';
 import { getCategoryRoute } from '@/app/shared/utils/getCategoryRoute';
@@ -169,7 +170,7 @@ function RailItem({ item, active }) {
         <span aria-hidden="true" className={`absolute inset-y-2 right-0 w-1 rounded-l-full sm:left-0 sm:right-auto sm:rounded-l-none sm:rounded-r-full ${active ? 'bg-brand' : 'bg-transparent'}`} />
         <span className={`flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl sm:h-11 sm:w-11 sm:rounded-xl ${active ? 'bg-white ring-2 ring-brand/30' : 'bg-tile'}`}>
           {photo
-            ? <S3Image src={photo} alt="" className="h-full w-full p-1" objectFit="contain" imgClassName="mix-blend-multiply" />
+            ? <S3Image src={photo} alt="" sizes="48px" className="h-full w-full p-1" objectFit="contain" imgClassName="mix-blend-multiply" />
             : <Icon className={`h-5 w-5 ${active ? 'text-brand' : 'text-gray-500'}`} aria-hidden="true" />}
         </span>
         <span className={`line-clamp-2 text-[11px] leading-[1.2] sm:text-[13px] sm:leading-snug ${active ? 'font-semibold text-brand-dark' : 'font-medium text-gray-700 group-hover:text-gray-900'}`}>
@@ -272,7 +273,7 @@ function AddControl({ product, title, value, line, version, href, options, onOpe
 }
 
 /** Quick-commerce card: whole photo with the discount, pack size, price and ADD. */
-function GroceryCard({ product, line, version, onOpen }) {
+function GroceryCard({ product, line, version, onOpen, first }) {
   const { title } = product;
   const reportAdClick = useAdClick(product);
   const { value, mrp, discount } = cardPrice(product);
@@ -286,7 +287,7 @@ function GroceryCard({ product, line, version, onOpen }) {
   return (
     <article className="group relative flex h-full flex-col overflow-hidden rounded-xl border border-gray-200 bg-white p-2 transition-shadow hover:border-gray-300 hover:shadow-md sm:p-2.5">
       <div className="relative aspect-square overflow-hidden rounded-lg bg-tile">
-        <S3Image src={image} alt="" className={`h-full w-full p-2 ${inStock ? '' : 'opacity-40 grayscale'}`} objectFit="contain" imgClassName="mix-blend-multiply" />
+        <S3Image src={image} alt="" sizes={CARD_SIZES} first={first} className={`h-full w-full p-2 ${inStock ? '' : 'opacity-40 grayscale'}`} objectFit="contain" imgClassName="mix-blend-multiply" />
         {discount > 0 && <span className={`${tag} left-1.5 bg-brand text-white`}>{discount}% off</span>}
         {product.bestseller && <span className={`${tag} right-1.5 bg-lime text-gray-900`}>Bestseller</span>}
         {!inStock && (
@@ -573,12 +574,13 @@ export default function GroceryView({
                 <div className={GRID}>{Array.from({ length: 12 }).map((_, i) => <CardSkeleton key={i} />)}</div>
               ) : total > 0 ? (
                 <div className={GRID}>
-                  {withAds(data.products, ads.inGrid).map(({ product, position }) => (
+                  {withAds(data.products, ads.inGrid).map(({ product, position }, i) => (
                     <GroceryCard
                       key={`${position ? '' : 'ad-'}${product._id}-${product.sku || ''}`}
                       product={product}
                       line={cart.lines.get(`${product.product_id}|${product.sku}`)}
                       version={cart.version}
+                      first={i < 4}
                       onOpen={() => (position ? trackClick(product, (page - 1) * PAGE_SIZE + position) : trackClick(product, null, 'sponsored'))}
                     />
                   ))}

@@ -51,7 +51,7 @@ export default function ThankYouPage() {
           {itemImage && itemName && (
             <div className="my-5 flex items-center gap-4 rounded-xl border border-gray-200 p-3">
               <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-tile p-1">
-                <S3Image src={itemImage} alt="" className="h-full w-full" imgClassName="mix-blend-multiply" />
+                <S3Image src={itemImage} alt="" sizes="64px" className="h-full w-full" imgClassName="mix-blend-multiply" />
               </div>
               <p className="line-clamp-2 text-sm font-medium leading-snug text-gray-900">{itemName}</p>
             </div>

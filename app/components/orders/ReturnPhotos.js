@@ -55,7 +55,7 @@ export default function ReturnPhotos({ photos, onChange, max, needed, error }) {
         {photos.map((p, i) => (
           <li key={p.id} className="relative h-20 w-20 overflow-hidden rounded-lg border border-gray-200 bg-gray-50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={p.src} alt={`Photo ${i + 1}`} className={`h-full w-full object-cover ${p.url ? '' : 'opacity-50'}`} />
+            <img src={p.src} alt={`Photo ${i + 1}`} loading="lazy" className={`h-full w-full object-cover ${p.url ? '' : 'opacity-50'}`} />
             {!p.url && !p.failed && (
               <span className="absolute inset-0 flex items-center justify-center" role="status" aria-label={`Sending photo ${i + 1}`}>
                 <span className="h-5 w-5 animate-spin rounded-full border-2 border-brand border-t-transparent" aria-hidden="true" />

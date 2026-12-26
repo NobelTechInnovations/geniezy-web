@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { FiMinus, FiPlus, FiTrash2 } from 'react-icons/fi';
 import S3Image from '@/app/shared/utils/S3Image';
+import { CARD_SIZES } from '../shared/photo';
 import { getProductRoute } from '../shared/utils/getProductRoute';
 import { cartService } from '@/app/services/cart/cartService';
 import { unitPrice } from '@/app/services/cart/cartLines';
@@ -102,10 +103,10 @@ const itemsWord = (n) => `${n} item${n === 1 ? '' : 's'}`;
 const lineHref = (l) => (l.productId ? getProductRoute({ product_id: l.productId, title: l.name, _id: l.pid, sku: l.sku, type: l.type }) : null);
 
 /** The square photo used in the cart: fills a light grey box. */
-function Photo({ line, size }) {
+function Photo({ line, size, sizes }) {
   return (
     <div className={`${size} shrink-0 overflow-hidden rounded-xl bg-tile`}>
-      <S3Image src={line.image} alt="" className="h-full w-full p-1.5" objectFit="contain" imgClassName="mix-blend-multiply" />
+      <S3Image src={line.image} alt="" sizes={sizes} className="h-full w-full p-1.5" objectFit="contain" imgClassName="mix-blend-multiply" />
     </div>
   );
 }
@@ -280,7 +281,7 @@ export default function CartPage() {
                   const doing = busy[line.id];
                   return (
                     <li key={line.id} className="flex gap-4 border-b border-gray-200 py-4 last:border-b-0">
-                      {href ? <Link href={href} tabIndex={-1} aria-hidden="true"><Photo line={line} size="h-24 w-24 sm:h-36 sm:w-36" /></Link> : <Photo line={line} size="h-24 w-24 sm:h-36 sm:w-36" />}
+                      {href ? <Link href={href} tabIndex={-1} aria-hidden="true"><Photo line={line} size="h-24 w-24 sm:h-36 sm:w-36" sizes="(min-width: 640px) 144px, 96px" /></Link> : <Photo line={line} size="h-24 w-24 sm:h-36 sm:w-36" sizes="(min-width: 640px) 144px, 96px" />}
                       <div className="flex min-w-0 flex-1 flex-col gap-1 sm:flex-row sm:gap-4">
                         <div className="min-w-0 flex-1">
                           {href ? (
@@ -370,7 +371,7 @@ export default function CartPage() {
                   const doing = busy[line.id];
                   return (
                     <li key={line.id} className="flex flex-col">
-                      {href ? <Link href={href} tabIndex={-1} aria-hidden="true"><Photo line={line} size="aspect-square w-full" /></Link> : <Photo line={line} size="aspect-square w-full" />}
+                      {href ? <Link href={href} tabIndex={-1} aria-hidden="true"><Photo line={line} size="aspect-square w-full" sizes={CARD_SIZES} /></Link> : <Photo line={line} size="aspect-square w-full" sizes={CARD_SIZES} />}
                       {href ? (
                         <Link href={href} className="mt-2 line-clamp-2 min-h-[2.5rem] text-[14px] leading-5 text-gray-900 hover:text-brand hover:underline">{line.name}</Link>
                       ) : (

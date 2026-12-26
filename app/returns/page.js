@@ -10,6 +10,7 @@ import { REFUND_REASON, mainRefund, refundMethodText, returnStage, rupees, short
 import { returnLine, returnNow } from "../shared/returns";
 import usePageTitle from "../hooks/usePageTitle";
 import { signedIn } from "@/app/services/session";
+import S3Image from "@/app/shared/utils/S3Image";
 
 /** The buyer's returns and refunds (cancellation refunds included), newest first. */
 export default function ReturnsPage() {
@@ -75,8 +76,7 @@ export default function ReturnsPage() {
                   <li key={o._id} className="card overflow-hidden">
                     <Link href={`/orders/${o._id}`} className="flex items-start gap-4 p-5 hover:bg-gray-50">
                       <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-white">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        {img ? <img src={img} alt="" className="h-full w-full object-contain" /> : <FiPackage className="text-2xl text-gray-300" aria-hidden="true" />}
+                        <S3Image src={img} alt="" sizes="64px" className="h-full w-full" fallback={<FiPackage className="text-2xl text-gray-300" aria-hidden="true" />} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center justify-between gap-2">

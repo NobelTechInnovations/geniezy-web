@@ -7,6 +7,7 @@ import { orderApi } from '@/app/redux/services/apiService';
 import { rupees, shortDate } from '@/app/shared/orderStatus';
 import { balancePaid, refundTo } from '@/app/shared/payment';
 import { pickupPlan } from '@/app/shared/returns';
+import S3Image from '@/app/shared/utils/S3Image';
 import ReturnPhotos from './ReturnPhotos';
 
 // Used until the reasons load from /v1/shop/orders/options (same keys).
@@ -127,10 +128,7 @@ export default function ReturnRequestDialog({ order, options, onClose, onDone })
                     className="h-5 w-5 shrink-0 accent-[var(--color-brand)]"
                   />
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-gray-100 bg-gray-50">
-                    {it.product_instance?.image
-                      // eslint-disable-next-line @next/next/no-img-element
-                      ? <img src={it.product_instance.image} alt="" className="h-full w-full object-contain" />
-                      : <FiPackage className="text-xl text-gray-300" aria-hidden="true" />}
+                    <S3Image src={it.product_instance?.image} alt="" sizes="48px" className="h-full w-full" fallback={<FiPackage className="text-xl text-gray-300" aria-hidden="true" />} />
                   </div>
                   <label htmlFor={`ret-${id}`} className="min-w-0 flex-1 cursor-pointer">
                     <span className="block truncate text-sm font-medium text-gray-900">{name}</span>

@@ -11,6 +11,7 @@ import { cardPrice } from '@/app/components/common/products/ProductCard';
 // The whole photo on a light tile: white backgrounds and cut-outs look the same.
 const PHOTO = 'relative aspect-square overflow-hidden rounded-xl bg-tile';
 const ZOOM = 'h-full w-full p-2';
+const SIZES = '(min-width: 1024px) 12vw, (min-width: 640px) 24vw, 40vw';
 
 const tileHref = (tile) => tile.href || (tile.category ? getCategoryRoute(tile.category) : '/');
 const productHref = (p) => getProductRoute({ product_id: p.product_id, title: p.title, _id: p._id, sku: p.sku, type: p.type });
@@ -20,7 +21,7 @@ function Tile({ tile }) {
   return (
     <Link href={tileHref(tile)} className="group block min-w-0 rounded-xl">
       <div className={PHOTO}>
-        <S3Image src={tile.image} alt="" className={ZOOM} objectFit="contain" imgClassName="mix-blend-multiply" />
+        <S3Image src={tile.image} alt="" sizes={SIZES} className={ZOOM} objectFit="contain" imgClassName="mix-blend-multiply" />
       </div>
       <p className="mt-1.5 truncate text-[12.5px] font-medium leading-5 text-gray-900 group-hover:text-brand">{tile.label}</p>
       {tile.sublabel && <p className="truncate text-[11.5px] leading-4 text-gray-500">{tile.sublabel}</p>}
@@ -34,7 +35,7 @@ function ProductTile({ product, deal, onOpen }) {
   return (
     <Link href={productHref(product)} onClick={() => onOpen?.(product)} className="group block min-w-0 rounded-xl">
       <div className={PHOTO}>
-        <S3Image src={product.images?.[0]?.thumbnail_image} alt="" className={ZOOM} objectFit="contain" imgClassName="mix-blend-multiply" />
+        <S3Image src={product.images?.[0]?.thumbnail_image} alt="" sizes={SIZES} className={ZOOM} objectFit="contain" imgClassName="mix-blend-multiply" />
         {deal && discount > 0 && (
           <span className="absolute left-1.5 top-1.5 rounded-md bg-lime px-1.5 py-0.5 text-[11px] font-semibold leading-4 text-gray-900">{discount}% off</span>
         )}

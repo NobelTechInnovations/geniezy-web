@@ -78,7 +78,7 @@ function Slide({ slide, index, count, onOpen }) {
                 k === 2 ? 'hidden xl:block' : '',
               ].join(' ')}
             >
-              <S3Image src={img} alt="" className="h-full w-full rounded-xl" objectFit="contain" />
+              <S3Image src={img} alt="" sizes="150px" first={index === 0 && k === 0} className="h-full w-full rounded-xl" objectFit="contain" />
             </div>
           ))}
         </Link>

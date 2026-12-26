@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Zap, Truck, Store } from 'lucide-react';
 import { formatRupees } from '@/app/shared/utils/priceFormat';
 import S3Image from '@/app/shared/utils/S3Image';
+import { CARD_SIZES } from '@/app/shared/photo';
 import { getProductRoute } from '@/app/shared/utils/getProductRoute';
 import { swatchColor } from '@/app/shared/utils/colorSwatch';
 import Stars from '@/app/components/ui/Stars';
@@ -82,7 +83,7 @@ function Colors({ colors, total, current, hrefOf, onOpen, onPreview }) {
             className={`flex h-[22px] w-[22px] items-center justify-center rounded-full border ${on ? 'border-brand' : 'border-transparent hover:border-gray-400'}`}
           >
             <span className="h-4 w-4 overflow-hidden rounded-full border border-black/15 bg-white" style={fill ? { background: fill } : undefined}>
-              {!fill && c.image && <S3Image src={c.image} alt="" className="h-full w-full" objectFit="cover" />}
+              {!fill && c.image && <S3Image src={c.image} alt="" sizes="16px" className="h-full w-full" objectFit="cover" />}
             </span>
           </Link>
         );
@@ -100,8 +101,9 @@ function Colors({ colors, total, current, hrefOf, onOpen, onPreview }) {
  * delivery with its fee, shops nearby, low stock. No buttons: a click
  * anywhere opens the product, where options are chosen and the cart is filled.
  *   framed  bordered card (grids); without it, for rows inside a section
+ *   first   one of the first four of a page: its photo loads before the rest
  */
-const ProductCard = ({ product, onCardClick, framed = true }) => {
+const ProductCard = ({ product, onCardClick, framed = true, first = false }) => {
   const { _id, product_id, images = [], type = 'simple', title, delivery_type } = product;
   const [preview, setPreview] = useState(null);
 
@@ -121,7 +123,7 @@ const ProductCard = ({ product, onCardClick, framed = true }) => {
   return (
     <article className={`group/card relative flex h-full flex-col bg-white ${framed ? 'overflow-hidden rounded-xl border border-gray-200 transition-shadow duration-200 hover:border-gray-300 hover:shadow-md' : ''}`}>
       <div className={`relative aspect-square w-full overflow-hidden bg-tile ${framed ? '' : 'rounded-xl'}`}>
-        <S3Image src={image} alt="" className="h-full w-full p-2.5" objectFit="contain" imgClassName="mix-blend-multiply" />
+        <S3Image src={image} alt="" sizes={CARD_SIZES} first={first} className="h-full w-full p-2.5" objectFit="contain" imgClassName="mix-blend-multiply" />
         {product.bestseller && (
           <span className="absolute left-2 top-2 rounded-md bg-lime px-1.5 py-0.5 text-[11px] font-semibold text-gray-900">Bestseller</span>
         )}
