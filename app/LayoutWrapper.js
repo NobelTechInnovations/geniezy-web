@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useLayoutEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Header from "./components/layout/Header";
 import Footer from "./components/layout/Footer";
@@ -13,6 +13,7 @@ import CookieBanner from "./components/legal/CookieBanner";
 import SponsoredSpace from "./components/ads/SponsoredSpace";
 import useSiteInfo, { useFreshSiteInfo } from "./hooks/useSiteInfo";
 import { closedIn, staysOpen } from "./shared/control";
+import { fadeIn } from "./shared/fade";
 
 // Shopping pages end with a sponsored space above the footer; a buyer's own
 // pages (account, orders, returns, complaints) and the policies carry no ads.
@@ -26,6 +27,15 @@ export default function LayoutWrapper({ children }) {
   const shut = closed && !staysOpen(pathname);
   const hasCustomLayout = shut || pathname.startsWith("/login") || pathname.startsWith("/checkout");
 
+  // From page to page only: the first one is shown at once, and a filter in the address is no new page.
+  const main = useRef(null);
+  const shown = useRef(pathname);
+  useLayoutEffect(() => {
+    if (shown.current === pathname) return;
+    shown.current = pathname;
+    fadeIn(main.current, { reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches });
+  }, [pathname]);
+
   return (
     // Room for the phone's bottom menu after the footer, so nothing ends behind it.
     <div className={`flex min-h-screen flex-col ${hasCustomLayout ? '' : 'pb-14 md:pb-0'}`}>
@@ -38,7 +48,7 @@ export default function LayoutWrapper({ children }) {
 
       {!hasCustomLayout && <NoticeBar />}
       {!hasCustomLayout && <Header />}
-      <main className="flex-grow">{shut ? <ClosedShop text={closed.text} /> : children}</main>
+      <main ref={main} className="flex-grow">{shut ? <ClosedShop text={closed.text} /> : children}</main>
       {!shut && SHOPPING.test(pathname) && (
         <div className="bg-canvas">
           <SponsoredSpace key={pathname} space="footer" className="px-3 pb-8 sm:px-4 lg:px-6" />
