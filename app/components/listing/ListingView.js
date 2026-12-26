@@ -22,6 +22,7 @@ import { useDeliveryLocation } from '../../hooks/useDeliveryLocation';
 import { useMenu } from '../../hooks/useMenu';
 import { getCategoryRoute } from '../../shared/utils/getCategoryRoute';
 import { categoryWords } from '../../shared/oyklaneAds';
+import { createLatest } from '../../shared/latest';
 import {
   FILTER_KEYS, SORT_OPTIONS, PAGE_SIZE, AD_SLOTS, splitList, parseAttrPairs, serializeAttrs, priceRangeLabel, countApplied, placeAds, withAds,
 } from './listingQuery';
@@ -61,6 +62,7 @@ export default function ListingView({ mode, categoryId = null, query = '', onCat
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [retry, setRetry] = useState(0);
+  const [latest] = useState(createLatest);
   const [sheet, setSheet] = useState(null); // 'filters' | 'sort' | null
   const resultsTop = useRef(null);
   const tracked = useRef(null);
@@ -87,7 +89,6 @@ export default function ListingView({ mode, categoryId = null, query = '', onCat
 
   useEffect(() => {
     if (!ready || (mode === 'category' && !categoryId)) return undefined;
-    let alive = true;
     const url = Object.fromEntries(new URLSearchParams(spKey));
     const request = {
       ...Object.fromEntries(['sort', 'page', ...FILTER_KEYS].filter((k) => url[k]).map((k) => [k, url[k]])),
@@ -100,25 +101,22 @@ export default function ListingView({ mode, categoryId = null, query = '', onCat
     };
     setLoading(true);
     setError(null);
-    const call = mode === 'category'
-      ? categoryApi.getCategoryProducts(categoryId, request)
-      : query ? searchApi.search({ q: query, ...request }) : categoryApi.browse(request);
-    call
-      .then((res) => {
-        if (!alive) return;
-        if (res?.success) {
-          noteAds(res.data.sponsored);
-          setData(res.data);
-        }
-        else setError(res?.message || 'We couldn’t load these products.');
-      })
-      .catch((err) => {
-        if (!alive) return;
-        setError(err?.response?.status === 404 ? 'notfound' : (err?.response?.data?.message || 'We couldn’t load these products. Check your connection and try again.'));
-      })
-      .finally(() => { if (alive) setLoading(false); });
-    return () => { alive = false; };
-  }, [ready, mode, categoryId, query, spKey, location, retry]);
+    const show = (res, problem) => {
+      if (res?.success) {
+        noteAds(res.data.sponsored);
+        setData(res.data);
+      } else setError(problem || res?.message || 'We couldn’t load these products.');
+      setLoading(false);
+    };
+    latest((signal) => (mode === 'category'
+      ? categoryApi.getCategoryProducts(categoryId, { ...request, signal })
+      : query ? searchApi.search({ q: query, ...request, signal }) : categoryApi.browse({ ...request, signal })))
+      .then(
+        (res) => res !== undefined && show(res), // undefined: another filter was picked meanwhile
+        (err) => show(null, err?.response?.status === 404 ? 'notfound' : (err?.response?.data?.message || 'We couldn’t load these products. Check your connection and try again.')),
+      );
+    return latest.stop;
+  }, [ready, mode, categoryId, query, spKey, location, retry, latest]);
 
   // One category view per category (not per filter change).
   useEffect(() => {

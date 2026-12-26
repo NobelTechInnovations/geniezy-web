@@ -30,6 +30,7 @@ const API_CONFIG = {
 // Create an Axios instance with default config
 const api = axios.create({
   baseURL: API_CONFIG.baseURL,
+  timeout: 15_000, // then the page says so and offers another try
   headers: {
     'Content-Type': 'application/json',
   },
@@ -49,6 +50,7 @@ const LISTING_KEYS = [
   'lat', 'lng', 'includeOutOfRange', 'anonId', 'brand', 'minPrice', 'maxPrice', 'discount',
   'inStock', 'delivery', 'sub', 'attrs', 'sort', 'page', 'limit', 'category', 'adSlots',
 ];
+// A `signal` among them (AbortSignal) cancels the call; it isn't sent.
 const listingParams = (params = {}) => Object.fromEntries(
   LISTING_KEYS.filter((k) => params[k] !== undefined && params[k] !== null && params[k] !== '').map((k) => [k, params[k]]),
 );
@@ -148,7 +150,7 @@ export const categoryApi = {
   getCategoryProducts: async (categoryId, filters = {}, version = 'v1') => {
     try {
       const endpoint = getVersionedEndpoint(version, 'catalog', `${categoryId}/items`);
-      const response = await api.get(endpoint, { params: listingParams(filters) });
+      const response = await api.get(endpoint, { params: listingParams(filters), signal: filters.signal });
       return response.data;
     } catch (error) {
       throw error;
@@ -165,7 +167,7 @@ export const categoryApi = {
   /** Every product (optionally one `category`), same filters/sorts/facets as a category page. */
   browse: async (params = {}, version = 'v1') => {
     const endpoint = getVersionedEndpoint(version, 'catalog', 'nearby');
-    const response = await api.get(endpoint, { params: listingParams(params) });
+    const response = await api.get(endpoint, { params: listingParams(params), signal: params.signal });
     return response.data;
   },
 };
@@ -175,16 +177,16 @@ export const categoryApi = {
 // (Search.js). Both come from Oykloom's own catalog; Algolia is no longer used.
 export const searchApi = {
   /** Header search box suggestions: { query, suggestions: [{ _id, product_id, title, type, sku, delivery_type }] } */
-  suggest: async ({ q, lat, lng } = {}, version = 'v1') => {
+  suggest: async ({ q, lat, lng, signal } = {}, version = 'v1') => {
     const endpoint = getVersionedEndpoint(version, 'catalog', 'suggest');
-    const response = await api.get(endpoint, { params: { q, lat, lng } });
+    const response = await api.get(endpoint, { params: { q, lat, lng }, signal });
     return response.data;
   },
 
   search: async (params = {}, version = 'v1') => {
     try {
       const endpoint = getVersionedEndpoint(version, 'catalog', 'search');
-      const response = await api.get(endpoint, { params: { q: params.q, ...listingParams(params) } });
+      const response = await api.get(endpoint, { params: { q: params.q, ...listingParams(params) }, signal: params.signal });
       return response.data;
     } catch (error) {
       throw error;
@@ -346,7 +348,7 @@ export const orderApi = {
   addReturnPhoto: async (photo, version = 'v1') => {
     const form = new FormData();
     form.append('image', photo, 'photo.jpg');
-    const response = await api.post(getVersionedEndpoint(version, 'orders', 'return-photos'), form, { headers: { 'Content-Type': 'multipart/form-data' } });
+    const response = await api.post(getVersionedEndpoint(version, 'orders', 'return-photos'), form, { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60_000 });
     return response.data;
   },
 

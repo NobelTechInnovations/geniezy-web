@@ -7,6 +7,7 @@ import { FiSearch } from 'react-icons/fi';
 import { searchApi } from '../redux/services/apiService';
 import { getProductRoute } from '../shared/utils/getProductRoute';
 import { getLocationFromLocalStorage } from '../services/deliveryLocation';
+import { createLatest } from '../shared/latest';
 
 const MIN_CHARS = 2;
 
@@ -23,7 +24,7 @@ export default function Search() {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const containerRef = useRef(null);
-  const latest = useRef(0);
+  const [latest] = useState(createLatest);
 
   // Close the list on a click outside.
   useEffect(() => {
@@ -34,28 +35,23 @@ export default function Search() {
     return () => document.removeEventListener('mousedown', onDown);
   }, []);
 
-  // Suggestions once typing pauses; only the latest request may update the list.
+  // Suggestions once typing pauses; a newer search cancels the one before.
   useEffect(() => {
     const q = input.trim();
     if (q.length < MIN_CHARS) {
+      latest.stop();
       setSuggestions([]);
       return undefined;
     }
-    const id = ++latest.current;
     const timer = setTimeout(async () => {
-      try {
-        const loc = getLocationFromLocalStorage();
-        const res = await searchApi.suggest({ q, lat: loc?.latitude, lng: loc?.longitude });
-        if (id === latest.current) {
-          setSuggestions(res?.data?.suggestions || []);
-          setActive(-1);
-        }
-      } catch {
-        if (id === latest.current) setSuggestions([]);
-      }
+      const loc = getLocationFromLocalStorage();
+      const res = await latest((signal) => searchApi.suggest({ q, lat: loc?.latitude, lng: loc?.longitude, signal })).catch(() => null);
+      if (res === undefined) return;
+      setSuggestions(res?.data?.suggestions || []);
+      setActive(-1);
     }, 200);
     return () => clearTimeout(timer);
-  }, [input]);
+  }, [input, latest]);
 
   const searchFor = (text) => {
     const q = text.trim();
