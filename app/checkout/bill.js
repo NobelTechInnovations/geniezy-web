@@ -70,3 +70,22 @@ export const offerLine = (o) =>
     o.first_order_only ? 'first order only' : '',
     o.ends ? `till ${new Date(o.ends).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}` : '',
   ].filter(Boolean).join(' · ');
+
+/** The address the checkout starts with: the default one, else the first. */
+export const firstAddress = (addresses) => addresses?.find((a) => a.isDefault) || addresses?.[0] || null;
+
+/**
+ * The bill the checkout opens with, worked out while its grey boxes are still there: a line or an offer that comes later
+ * pushes the page down under the buyer's finger. For at most `ms`; then the page opens without it and asks itself.
+ */
+export async function firstBill({ address, askQuote, askExtras, ms = 3000 }) {
+  if (!address) return {};
+  let late;
+  const all = Promise.all([askQuote(address._id), askExtras({ address_id: address._id, use_balance: true })]);
+  const bill = await Promise.race([
+    all.then(([quote, extras]) => ({ quote, extras })),
+    new Promise((resolve) => { late = setTimeout(resolve, ms, {}); }),
+  ]);
+  clearTimeout(late);
+  return bill;
+}

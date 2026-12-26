@@ -8,64 +8,61 @@ import Logo from '../components/brand/Logo';
 import { useRouter } from 'next/navigation';
 import { loginUrl, signedIn } from '../services/session';
 import { at } from '../services/cart/cartService';
+import { OrderService } from '../services/cart/orderPlaceService';
 import { reason } from '../shared/reason';
+import { askExtras, askQuote } from './ask';
+import { firstAddress, firstBill } from './bill';
 
 // Create context for checkout data
 export const CheckoutContext = createContext();
 
-// Loads the cart and saved addresses for every checkout page and shares
-// them through CheckoutContext (layout.js wraps the route in this).
+// Loads what the checkout shows and shares it through CheckoutContext (layout.js
+// wraps the route in this): the cart, the saved addresses, the ways to pay and the
+// bill of the first address. The page opens in one piece; nothing moves afterwards.
 export default function CheckoutShell({ children }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [checkoutData, setCheckoutData] = useState(null);
   const [addressData, setAddressData] = useState(null);
+  const [start, setStart] = useState(null); // { methods, quote, extras } as the page opens
   const router = useRouter();
 
   useEffect(() => {
-    const fetchData = async () => {
+    // On the way to another page the grey boxes stay until that one is there.
+    const load = async () => {
+      // Not signed in (or the sign-in ended): sign in, then straight back here.
+      const signInFirst = () => router.replace(loginUrl(`/checkout${window.location.search}`));
+      if (!signedIn()) { signInFirst(); return; }
       try {
-        // Not signed in (or the sign-in ended): sign in, then straight back here.
-        if (!signedIn()) {
-          router.replace(loginUrl(`/checkout${window.location.search}`));
-          return;
-        }
-
-        // Fetch both checkout and address data in parallel
-        const [checkoutResponse, addressResponse] = await Promise.all([
+        const [checkoutResponse, addressResponse, methods] = await Promise.all([
           api.get('/v1/shop/cart/checkout', {
             params: at(), // until an address is saved
           }),
-          api.get('/v1/shop/cart/checkout/addressinfo')
+          api.get('/v1/shop/cart/checkout/addressinfo'),
+          OrderService.paymentMethods(),
         ]);
 
         if (checkoutResponse.data.success && addressResponse.data.success) {
           const checkoutData = checkoutResponse.data.data;
           const c = checkoutData.cart;
           const count = c?.total_items ?? c?.totalItems ?? (checkoutData.items || []).length;
-          if (!c || !count) {
-            // Redirect to cart page
-            router.push('/cart'); // assuming you're using Next.js's useRouter
-            return;
-          }
+          if (!c || !count) { router.push('/cart'); return; }
 
-          setCheckoutData(checkoutResponse.data.data);
+          const address = firstAddress(addressResponse.data.data?.addresses);
+          setStart({ methods, ...await firstBill({ address, askQuote, askExtras }) });
+          setCheckoutData(checkoutData);
           setAddressData(addressResponse.data.data);
         } else {
           setError('Please try again in a moment.');
         }
       } catch (err) {
-        if (err.response?.status === 401) {
-          router.replace(loginUrl(`/checkout${window.location.search}`));
-        } else {
-          setError(reason(err, 'Check your connection and try again.'));
-        }
-      } finally {
-        setLoading(false);
+        if (err.response?.status === 401) { signInFirst(); return; }
+        setError(reason(err, 'Check your connection and try again.'));
       }
+      setLoading(false);
     };
 
-    fetchData();
+    load();
   }, [router]);
 
   if (loading) {
@@ -123,7 +120,7 @@ export default function CheckoutShell({ children }) {
   }
 
   return (
-    <CheckoutContext.Provider value={{ checkoutData, addressData, setAddressData }}>
+    <CheckoutContext.Provider value={{ checkoutData, addressData, setAddressData, start }}>
       <div className="classic bg-canvas min-h-screen">
         <header className="bg-white py-2.5 border-b border-gray-200">
           <div className="max-w-screen-xl mx-auto px-4 flex items-center justify-between">

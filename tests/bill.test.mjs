@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { billOf, cleanCode, offerLine, orderBody, otherOffers } from '../app/checkout/bill.js';
+import { billOf, cleanCode, firstAddress, firstBill, offerLine, orderBody, otherOffers } from '../app/checkout/bill.js';
 
 const cart = { cart_subtotal: 480, cart_final_amount: 480, platform_fee_amount: 5, handling_fee_amount: 5, delivery_fee_amount: 10 };
 const balance = { gift: 0, earned: 0, total: 0 };
@@ -83,4 +83,28 @@ test('a code is compared in capitals and digits only', () => {
 test('an offer’s conditions in one line', () => {
   assert.equal(offerLine({ min_order: 999, category_ids: ['c'], first_order_only: true, ends: '2026-12-25T18:00:00.000Z' }), 'On orders over ₹999 · selected categories · first order only · till 25 Dec');
   assert.equal(offerLine({ min_order: 0, category_ids: [], first_order_only: false, ends: null }), 'On any order');
+});
+
+const answers = { askQuote: async (id) => ({ quote: id, failed: false }), askExtras: async (ask) => ({ extras: ask, failed: false }) };
+
+test('the checkout starts with the buyer’s default address, else their first', () => {
+  assert.equal(firstAddress([{ _id: 'a' }, { _id: 'b', isDefault: true }])._id, 'b');
+  assert.equal(firstAddress([{ _id: 'a' }, { _id: 'b' }])._id, 'a');
+  assert.equal(firstAddress([]), null);
+  assert.equal(firstAddress(undefined), null);
+});
+
+test('the page opens with the bill of that address, so nothing on it moves afterwards', async () => {
+  assert.deepEqual(await firstBill({ address, ...answers }), {
+    quote: { quote: 'a1', failed: false },
+    extras: { extras: { address_id: 'a1', use_balance: true }, failed: false },
+  });
+});
+
+test('no address yet: nothing to work out', async () => {
+  assert.deepEqual(await firstBill({ address: null, askQuote: assert.fail, askExtras: assert.fail }), {});
+});
+
+test('a slow bill keeps nobody waiting: the page opens and asks itself', async () => {
+  assert.deepEqual(await firstBill({ address, ...answers, askExtras: () => new Promise(() => {}), ms: 20 }), {});
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import { formatIndianPrice } from "../shared/utils/priceFormat";
-import { useContext, useState, useMemo, useEffect } from "react";
+import { useContext, useState, useMemo, useEffect, useRef } from "react";
 import S3Image from "../shared/utils/S3Image";
 import { CheckoutContext } from "./CheckoutShell";
 import { useRouter } from 'next/navigation';
@@ -10,10 +10,10 @@ import { OrderService } from "../services/cart/orderPlaceService";
 import AddressForm from "./AddressForm";
 import Link from "next/link";
 import Dialog from "../components/ui/Dialog";
-import api, { accountApi } from "../redux/services/apiService";
 import { getLocationFromLocalStorage } from "../services/deliveryLocation";
 import { deviceStorage, savedRef } from "../shared/referral";
-import { billOf, orderBody } from "./bill";
+import { askExtras, askQuote } from "./ask";
+import { billOf, firstAddress, orderBody } from "./bill";
 import { orderIds } from "./orderOnce";
 import { payRows, pickedRow } from "./ways";
 import CheckoutOffers from "./CheckoutOffers";
@@ -74,23 +74,20 @@ const linkClass = 'text-gray-900 underline underline-offset-2 hover:no-underline
 const addressLine = (a) => [a.address, a.landmark, a.city, a.state, a.pincode].filter(Boolean).join(', ');
 
 export default function CheckoutPage() {
-  const { checkoutData, addressData, setAddressData } = useContext(CheckoutContext);
+  const { checkoutData, addressData, setAddressData, start } = useContext(CheckoutContext);
   const control = useSiteInfo()?.control;
   const addresses = addressData?.addresses || [];
-  const [selectedAddress, setSelectedAddress] = useState(
-    addresses.find((addr) => addr.isDefault) || addresses[0] || null
-  );
+  const [selectedAddress, setSelectedAddress] = useState(firstAddress(addresses));
   const [showAddressList, setShowAddressList] = useState(false);
   const [addingAddress, setAddingAddress] = useState(addresses.length === 0);
   const [placingOrder, setPlacingOrder] = useState(false);
   const [ids] = useState(orderIds); // a repeat of the same order keeps its id
   const [error, setError] = useState('');
-  const [methods, setMethods] = useState(null); // null until the shop says which ways to pay it takes
+  const { methods } = start; // the ways to pay the shop takes
   const [way, setWay] = useState(''); // the row the buyer chose
   const router = useRouter();
 
   useEffect(() => {
-    OrderService.paymentMethods().then(setMethods);
     // Back from PayU without a successful payment.
     const problem = new URLSearchParams(window.location.search).get('payment');
     if (problem) setError(PAYMENT_PROBLEM[problem] || PAYMENT_PROBLEM.failed);
@@ -98,42 +95,34 @@ export default function CheckoutPage() {
 
   // Delivery depends on the address (same-day from a nearby store, otherwise
   // standard by weight), so the fees are fetched again for the chosen address.
-  const [quote, setQuote] = useState(null); // { cart, items } for the chosen address
+  const opened = useRef({ ...start }); // the bill the page opened with: not asked for twice
+  const [quote, setQuote] = useState(start.quote?.quote || null); // { cart, items } for the chosen address
   const [quoting, setQuoting] = useState(false);
-  const [quoteFailed, setQuoteFailed] = useState(false);
+  const [quoteFailed, setQuoteFailed] = useState(Boolean(start.quote?.failed));
   const [tries, setTries] = useState(0); // counts up to work the bill out again
   const addressId = selectedAddress?._id || null;
   useEffect(() => {
     if (!addressId) { setQuote(null); return undefined; }
+    if (opened.current.quote) { opened.current.quote = null; return undefined; }
     let alive = true;
     setQuoting(true);
-    api.get('/v1/shop/cart/checkout', { params: { address_id: addressId } })
-      .then((r) => { if (alive) { setQuote(r.data?.data?.cart ? r.data.data : null); setQuoteFailed(!r.data?.data?.cart); } })
-      .catch(() => { if (alive) { setQuote(null); setQuoteFailed(true); } })
-      .finally(() => { if (alive) setQuoting(false); });
+    askQuote(addressId).then((r) => { if (alive) { setQuote(r.quote); setQuoteFailed(r.failed); setQuoting(false); } });
     return () => { alive = false; };
   }, [addressId, tries]);
 
-  // Oykloom's offers and the buyer's Oykloom balance for this cart, worked out
-  // by the server (it does so again when the order is placed).
-  const [extras, setExtras] = useState(null);
+  // Oykloom's offers and the buyer's Oykloom balance for this cart.
+  const [extras, setExtras] = useState(start.extras?.extras || null);
   const [checking, setChecking] = useState(false);
-  const [extrasFailed, setExtrasFailed] = useState(false);
+  const [extrasFailed, setExtrasFailed] = useState(Boolean(start.extras?.failed));
   const [code, setCode] = useState(''); // the offer code asked for; '' = the best automatic offer
   const [useBalance, setUseBalance] = useState(true); // pays first when there is some
   useEffect(() => {
     if (!addressId) { setExtras(null); return undefined; }
+    if (opened.current.extras) { opened.current.extras = null; return undefined; }
     let alive = true;
     setChecking(true);
-    accountApi.checkoutExtras({ address_id: addressId, offer_code: code || undefined, use_balance: useBalance })
-      .then((r) => { if (alive) { setExtras(r && !r.empty ? r : null); setExtrasFailed(false); } })
-      .catch((err) => {
-        if (!alive) return;
-        setExtras(null);
-        // 404: a server from before offers and balance; the plain bill is right there.
-        setExtrasFailed(err.response?.status !== 404);
-      })
-      .finally(() => { if (alive) setChecking(false); });
+    askExtras({ address_id: addressId, offer_code: code || undefined, use_balance: useBalance })
+      .then((r) => { if (alive) { setExtras(r.extras); setExtrasFailed(r.failed); setChecking(false); } });
     return () => { alive = false; };
   }, [addressId, code, useBalance, tries]);
 
@@ -156,9 +145,9 @@ export default function CheckoutPage() {
   const blocked = stop?.text || (quoting ? '' : blockedText(items.map(asLine)));
   const why = blocked && <>{blocked} {(!stop || stop.partly) && <Link href="/cart" className="font-semibold underline">Change your cart</Link>}</>;
   const itemCount = items.reduce((n, i) => n + (Number(i.quantity) || 1), 0); // pieces, as in the cart
-  const bill = billOf({ cart, extras, codMax: methods?.cod_max });
+  const bill = billOf({ cart, extras, codMax: methods.cod_max });
   const { subtotal, platformFee, handlingFee, deliveryFee, discount, toPay, nothingToPay } = bill;
-  const rows = methods ? payRows({ methods, bill }) : [];
+  const rows = payRows({ methods, bill });
   const picked = pickedRow(rows, way);
   const balance = Number(extras?.balance?.total) || 0;
   const showOffers = (extras?.offers?.length || 0) > 0;
@@ -304,8 +293,6 @@ export default function CheckoutPage() {
           )}
           {nothingToPay ? (
             <p className="text-sm text-gray-900">{bill.covered ? 'Your balance pays for all of it. Nothing more to pay.' : 'Nothing to pay for this order.'}</p>
-          ) : !methods ? (
-            <p role="status" className="py-3 text-sm text-gray-600">Loading the ways to pay…</p>
           ) : (
             <>
               <fieldset disabled={placingOrder} className="divide-y divide-gray-200 rounded-sm border border-gray-300">
