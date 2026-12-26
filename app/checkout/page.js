@@ -14,6 +14,7 @@ import api, { accountApi } from "../redux/services/apiService";
 import { getLocationFromLocalStorage } from "../services/deliveryLocation";
 import { deviceStorage, savedRef } from "../shared/referral";
 import { billOf, orderBody } from "./bill";
+import { orderIds } from "./orderOnce";
 import { payRows, pickedRow } from "./ways";
 import CheckoutOffers from "./CheckoutOffers";
 import { blockedText, notesOf, shipments } from "../services/cart/cartNotes";
@@ -82,6 +83,7 @@ export default function CheckoutPage() {
   const [showAddressList, setShowAddressList] = useState(false);
   const [addingAddress, setAddingAddress] = useState(addresses.length === 0);
   const [placingOrder, setPlacingOrder] = useState(false);
+  const [ids] = useState(orderIds); // a repeat of the same order keeps its id
   const [error, setError] = useState('');
   const [methods, setMethods] = useState(null); // null until the shop says which ways to pay it takes
   const [way, setWay] = useState(''); // the row the buyer chose
@@ -185,7 +187,8 @@ export default function CheckoutPage() {
     setPlacingOrder(true);
     try {
       const body = orderBody({ address: selectedAddress, bill, method: online ? 'payu' : 'cod', code, ref: savedRef(deviceStorage()) });
-      const placed = await OrderService.orderPlace(body);
+      const placed = await OrderService.orderPlace({ ...body, request_id: ids.of(body) });
+      ids.made();
       if (body.payment_method === 'payu' && placed?.data?.payment_required !== false) {
         // The orders wait for payment; sellers get them once PayU confirms it.
         const pay = await OrderService.payuStart(placed?.data?.order_group_id, picked.id);
@@ -195,7 +198,7 @@ export default function CheckoutPage() {
       window.dispatchEvent(new Event('cartUpdate'));
       router.push('/order-success');
     } catch (err) {
-      setError(err.message || 'We couldn’t place your order. Please try again.');
+      setError(err.unsure ? <>{err.message} <Link href="/orders" className="font-semibold underline">See my orders</Link></> : err.message || 'We couldn’t place your order. Please try again.');
       setPlacingOrder(false);
       setTries((n) => n + 1); // the bill may be what changed
       refreshSiteInfo(); // or ordering closed meanwhile

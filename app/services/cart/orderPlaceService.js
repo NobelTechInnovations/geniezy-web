@@ -1,4 +1,5 @@
 import api from '@/app/redux/services/apiService';
+import { noAnswer, untilAnswered } from '@/app/checkout/orderOnce';
 
 
 
@@ -45,17 +46,18 @@ export const OrderService = {
         form.submit();
     },
 
-    /** Places the order; throws an Error carrying the server's message on failure. */
+    /** Places the order; throws an Error carrying the server's message on failure. payload.request_id (orderOnce.js) makes a repeat harmless. */
     orderPlace: async (payload = {}) => {
         const token = typeof window !== 'undefined' ? localStorage.getItem('geniezy_token') : null;
         if (!token) throw new Error('Please sign in again to place your order.');
         try {
-            const response = await api.post('/v1/shop/cart/checkout/placeorder', payload, {
+            const response = await untilAnswered(() => api.post('/v1/shop/cart/checkout/placeorder', payload, {
                 headers: { Authorization: `Bearer ${token}` }
-            });
+            }));
             if (!response.data?.success) throw new Error(response.data?.message || 'Order placement failed');
             return response.data;
         } catch (error) {
+            if (error.isAxiosError && noAnswer(error)) throw Object.assign(new Error('We couldn’t tell whether your order went through. Look at your orders before you try again.'), { unsure: true });
             throw new Error(error.response?.data?.message || error.message || 'We couldn’t place your order. Please try again.');
         }
     }
