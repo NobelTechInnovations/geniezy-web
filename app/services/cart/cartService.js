@@ -1,6 +1,7 @@
 import api from '@/app/redux/services/apiService';
 import { getLocationFromLocalStorage } from '../deliveryLocation';
 import { signedIn } from '../session';
+import { createComing } from '@/app/shared/atOnce';
 import { addToCart, getCartItems, updateCartItem, updateCartItemQuantity, removeFromCart as removeLocalCartItem, clearCart } from '../indexedDB';
 
 // Simple event to notify components of cart updates
@@ -13,15 +14,16 @@ const dispatchCartUpdateEvent = () => {
   }
 };
 
+// Items on their way into the cart: the number on it follows them at once.
+const coming = createComing((what) => (what === 'in' ? dispatchCartUpdateEvent() : window.dispatchEvent(new CustomEvent('cartComing'))));
+
 /** Where the buyer shops for: the shops near it set the price and stock of an item many shops sell, and the delivery. */
 export const at = () => {
   const loc = getLocationFromLocalStorage();
   return loc?.latitude != null && loc?.longitude != null ? { lat: loc.latitude, lng: loc.longitude } : {};
 };
 
-export const cartService = {
-
-  addToCart: async (productData) => {
+async function putInCart(productData) {
     const { gspin, pid, p_sku, type, quantity } = productData;
     
     if (signedIn()) {
@@ -38,9 +40,6 @@ export const cartService = {
         }, {
           params: at()
         });
-        if (response.data?.success) {
-          dispatchCartUpdateEvent();
-        }
         return response.data;
       } catch (error) {
         console.error('Error adding to cart via API:', error);
@@ -82,7 +81,6 @@ export const cartService = {
         }
 
         const result = await addToCart(cartItem);
-        dispatchCartUpdateEvent();
         return { 
           success: true, 
           message: 'Added to cart successfully',
@@ -96,7 +94,13 @@ export const cartService = {
         };
       }
     }
-  },
+}
+
+export const cartService = {
+  /** How many items are on their way into the cart. */
+  coming: () => coming.count,
+
+  addToCart: (productData) => coming.during(Number(productData.quantity) || 1, () => putInCart(productData)),
 
   updateQuantity: async (id, quantity) => {
     if (signedIn()) {

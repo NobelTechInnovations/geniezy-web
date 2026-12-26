@@ -11,7 +11,7 @@ import { cardPrice } from '@/app/components/common/products/ProductCard';
 // The whole photo on a light tile: white backgrounds and cut-outs look the same.
 const PHOTO = 'relative aspect-square overflow-hidden rounded-xl bg-tile';
 const ZOOM = 'h-full w-full p-2';
-const SIZES = '(min-width: 1024px) 12vw, (min-width: 640px) 24vw, 40vw';
+const SIZES = '(min-width: 1024px) 9vw, (min-width: 640px) 18vw, 28vw';
 
 const tileHref = (tile) => tile.href || (tile.category ? getCategoryRoute(tile.category) : '/');
 const productHref = (p) => getProductRoute({ product_id: p.product_id, title: p.title, _id: p._id, sku: p.sku, type: p.type });

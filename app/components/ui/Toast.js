@@ -12,10 +12,10 @@ export function ToastProvider({ children }) {
 
   const showToast = useCallback((message, type = 'success') => {
     const id = Date.now() + Math.random();
+    const takeBack = () => setToasts((prev) => prev.filter((t) => t.id !== id));
     setToasts((prev) => [...prev, { id, message, type }]);
-    setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id));
-    }, 3000);
+    setTimeout(takeBack, 3000);
+    return takeBack;
   }, []);
 
   return (
@@ -38,10 +38,11 @@ export function ToastProvider({ children }) {
   );
 }
 
-// Returns a `showToast(message, type)` function. Falls back to a no-op if
-// called outside the provider rather than crashing, so components stay
-// resilient even before the provider is wired up everywhere.
+// Returns a `showToast(message, type)` function; what that returns takes the
+// message back before its time. Falls back to a no-op if called outside the
+// provider rather than crashing, so components stay resilient even before the
+// provider is wired up everywhere.
 export function useToast() {
   const ctx = useContext(ToastContext);
-  return ctx || (() => {});
+  return ctx || (() => () => {});
 }

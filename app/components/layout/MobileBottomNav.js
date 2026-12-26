@@ -2,10 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
 import { FiHome, FiGrid, FiShoppingBag, FiUser } from 'react-icons/fi';
 import { useSelector } from 'react-redux';
-import { cartService } from '@/app/services/cart/cartService';
+import useCart from '@/app/hooks/useCart';
 
 // Fixed bottom tab bar shown only on small screens (< md). Mirrors the
 // same nav destinations already reachable from the desktop Header so it
@@ -14,28 +13,7 @@ import { cartService } from '@/app/services/cart/cartService';
 const MobileBottomNav = () => {
   const pathname = usePathname();
   const { isAuthenticated } = useSelector((state) => state.auth);
-  const [cartCount, setCartCount] = useState(0);
-
-  useEffect(() => {
-    const fetchCount = async () => {
-      try {
-        const response = await cartService.getCartItems();
-        if (response.success) {
-          const items = Array.isArray(response.data)
-            ? response.data
-            : (response.data?.items || []);
-          // Items saved for later are not in the cart.
-          setCartCount(items.filter((item) => !item.saveForLater).reduce((n, item) => n + (Number(item.quantity) || 1), 0));
-        }
-      } catch {
-        setCartCount(0);
-      }
-    };
-
-    fetchCount();
-    window.addEventListener('cartUpdate', fetchCount);
-    return () => window.removeEventListener('cartUpdate', fetchCount);
-  }, []);
+  const { count: cartCount } = useCart();
 
   const tabs = [
     { href: '/', label: 'Home', icon: FiHome, match: (p) => p === '/' },

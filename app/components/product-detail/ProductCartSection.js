@@ -175,7 +175,7 @@ const ProductCartSection = ({
           <LoadingButton
             onClick={onAddToCart}
             disabled={!productData.inStock || notDeliverable}
-            loadingText="Adding…"
+            quiet
             className="btn-plain w-full py-3 text-sm"
           >
             <FiShoppingCart size={15} aria-hidden="true" />
@@ -185,13 +185,15 @@ const ProductCartSection = ({
 
         {/* Wishlist + Share */}
         <div className="flex items-center gap-6 border-t border-gray-200 px-5 py-1.5">
-          <LoadingButton
+          <button
+            type="button"
             onClick={onToggleWishlist}
-            className={`min-h-10 text-[13px] font-medium ${isWishlisted ? 'text-red-600' : 'text-gray-700 hover:text-brand'}`}
+            aria-pressed={isWishlisted}
+            className={`inline-flex min-h-10 items-center gap-2 text-[13px] font-medium ${isWishlisted ? 'text-red-600' : 'text-gray-700 hover:text-brand'}`}
           >
             <FiHeart size={15} className={isWishlisted ? 'fill-current' : ''} />
             {isWishlisted ? 'In your wishlist' : 'Add to wishlist'}
-          </LoadingButton>
+          </button>
           <button
             type="button"
             onClick={handleShare}

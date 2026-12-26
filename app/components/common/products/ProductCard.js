@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { Zap, Truck, Store } from 'lucide-react';
 import { formatRupees } from '@/app/shared/utils/priceFormat';
 import S3Image from '@/app/shared/utils/S3Image';
-import { CARD_SIZES } from '@/app/shared/photo';
+import { CARD_SIZES, ROW_SIZES } from '@/app/shared/photo';
 import { getProductRoute } from '@/app/shared/utils/getProductRoute';
 import { swatchColor } from '@/app/shared/utils/colorSwatch';
 import Stars from '@/app/components/ui/Stars';
@@ -123,7 +123,7 @@ const ProductCard = ({ product, onCardClick, framed = true, first = false }) => 
   return (
     <article className={`group/card relative flex h-full flex-col bg-white ${framed ? 'overflow-hidden rounded-xl border border-gray-200 transition-shadow duration-200 hover:border-gray-300 hover:shadow-md' : ''}`}>
       <div className={`relative aspect-square w-full overflow-hidden bg-tile ${framed ? '' : 'rounded-xl'}`}>
-        <S3Image src={image} alt="" sizes={CARD_SIZES} first={first} className="h-full w-full p-2.5" objectFit="contain" imgClassName="mix-blend-multiply" />
+        <S3Image src={image} alt="" sizes={framed ? CARD_SIZES : ROW_SIZES} first={first} className="h-full w-full p-2.5" objectFit="contain" imgClassName="mix-blend-multiply" />
         {product.bestseller && (
           <span className="absolute left-2 top-2 rounded-md bg-lime px-1.5 py-0.5 text-[11px] font-semibold text-gray-900">Bestseller</span>
         )}

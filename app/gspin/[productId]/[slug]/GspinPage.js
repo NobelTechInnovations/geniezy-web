@@ -24,6 +24,8 @@ import SponsoredSpace from '@/app/components/ads/SponsoredSpace';
 import OyklaneSpace from '@/app/components/ads/OyklaneSpace';
 import { categoryWords } from '@/app/shared/oyklaneAds';
 import { cartService } from '@/app/services/cart/cartService';
+import { createSwitch } from '@/app/shared/atOnce';
+import { setAdding } from '@/app/gp/cart/adding';
 import ProductSkeleton from '@/app/components/product-detail/ProductSkeleton';
 import { wishlistApi } from '@/app/redux/services/apiService';
 import { useToast } from '@/app/components/ui/Toast';
@@ -45,6 +47,7 @@ const ProductPage = ({ params }) => {
   const [isMounted, setIsMounted] = useState(false);
   const [cartMessage, setCartMessage] = useState({ show: false, type: '', message: '' });
   const [isWishlisted, setIsWishlisted] = useState(false);
+  const heart = useRef(null); // the wishlist button: turns at once, sent after it
   const policy = useOrderPolicy();
 
   const router = useRouter();
@@ -275,38 +278,43 @@ const ProductPage = ({ params }) => {
   // logged in. Guests simply never see the heart as filled — the toggle
   // endpoint itself requires auth, so there's nothing to check for them.
   useEffect(() => {
-    if (!isMounted || !gspin) return;
-    if (!signedIn()) {
-      setIsWishlisted(false);
-      return;
-    }
-    wishlistApi.check(gspin)
-      .then((res) => setIsWishlisted(!!res?.data?.wishlisted))
-      .catch(() => setIsWishlisted(false));
-  }, [isMounted, gspin]);
-
-  const handleToggleWishlist = async () => {
-    if (!signedIn()) {
-      showToast('Please log in to use your wishlist', 'error');
-      router.push(loginUrl(window.location.pathname + window.location.search));
-      return;
-    }
-    try {
+    if (!isMounted || !gspin) return undefined;
+    const send = async () => {
+      const product = shown.current?.product;
       const res = await wishlistApi.toggle({
         productId: gspin,
-        sku: productData?.sku || p_sku,
-        type: type || (productData?.type === 'simple' ? 'simple' : 'variable_combination'),
-        title: productData?.title,
-        images: productData?.images,
-        price: productData?.price,
-        sellerName: productData?.seller?.businessName || productData?.seller?.name,
+        sku: product?.sku || p_sku,
+        type: type || (product?.type === 'simple' ? 'simple' : 'variable_combination'),
+        title: product?.title,
+        images: product?.images,
+        price: product?.price,
+        sellerName: product?.seller?.businessName || product?.seller?.name,
       });
-      const wishlisted = !!res?.data?.wishlisted;
-      setIsWishlisted(wishlisted);
-      showToast(wishlisted ? 'Added to wishlist' : 'Removed from wishlist');
-    } catch (err) {
-      showToast('Could not update wishlist', 'error');
+      const on = Boolean(res?.data?.wishlisted);
+      if (on === heart.current.on) showToast(on ? 'Added to wishlist' : 'Removed from wishlist');
+      return on;
+    };
+    const start = (on) => {
+      setIsWishlisted(on);
+      heart.current = createSwitch({ on, show: setIsWishlisted, send, failed: () => showToast('Could not update wishlist', 'error') });
+      return heart.current;
+    };
+    const first = start(false);
+    if (signedIn()) {
+      // Tapped before this answer came: the tap counts.
+      wishlistApi.check(gspin).then((res) => { if (res?.data?.wishlisted && heart.current === first && !first.touched) start(true); }).catch(() => {});
     }
+    return () => heart.current.leave();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMounted, gspin]);
+
+  const handleToggleWishlist = () => {
+    if (signedIn()) {
+      heart.current?.flip();
+      return;
+    }
+    showToast('Please log in to use your wishlist', 'error');
+    router.push(loginUrl(window.location.pathname + window.location.search));
   };
 
   // Handle variation selection and update URL and re-fetch data
@@ -360,27 +368,26 @@ const ProductPage = ({ params }) => {
     return response;
   };
 
+  // Shown at once and sent at the same moment; a refusal takes it back.
   const handleAddToCart = async () => {
-    try {
-      const response = await addProductToCartAndTrack();
-      const isMobile = typeof window !== 'undefined' && window.innerWidth < 768;
+    await request.current.promise; // an option picked a moment ago: its name and photo
+    const product = shown.current?.product || productData;
+    const sending = addProductToCartAndTrack().catch(() => ({ success: false }));
 
-      if (response.success) {
-        if (isMobile) {
-          // Mobile: just show a toast — no redirect, user stays on PDP
-          showToast(`"${(shown.current?.product || productData).title}" added to cart`);
-        } else {
-          // Desktop: go to the add-to-cart confirmation page
-          const added = shown.current?.product || productData;
-          const params = new URLSearchParams({ itemName: added.title });
-          if (added.images?.[0]) params.set('itemImage', added.images[0]);
-          router.push(`/gp/cart?${params}`);
-        }
-      } else {
-        showToast(response.message || 'Could not add to cart', 'error');
-      }
-    } catch (error) {
-      showToast('Could not add to cart', 'error');
+    if (window.innerWidth >= 768) {
+      // Computer: the "added to cart" page opens now and shows the answer when it comes.
+      setAdding({ sending, back: window.location.pathname + window.location.search });
+      const params = new URLSearchParams({ itemName: product.title });
+      if (product.images?.[0]) params.set('itemImage', product.images[0]);
+      router.push(`/gp/cart?${params}`);
+      return;
+    }
+    // Phone: a message; the buyer stays on the product.
+    const takeBack = showToast(`"${product.title}" added to cart`);
+    const answer = await sending;
+    if (!answer.success) {
+      takeBack();
+      showToast(answer.message || 'Could not add to cart', 'error');
     }
   };
 

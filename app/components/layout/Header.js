@@ -11,7 +11,7 @@ import Search from '../Search';
 import { useSelector } from 'react-redux';
 import { signOut } from '../../services/session';
 import { useToast } from '../ui/Toast';
-import { cartService } from '@/app/services/cart/cartService';
+import useCart from '@/app/hooks/useCart';
 import SideDrawer from '../common/SideDrawer';
 import MobileMenuDrawer from './MobileMenuDrawer';
 import { usePathname, useRouter } from 'next/navigation';
@@ -36,7 +36,7 @@ const Header = () => {
   const { user, isAuthenticated } = useSelector((state) => state.auth);
   const [showMenu, setShowMenu] = useState(false);
   const menuRef = useRef(null);
-  const [cartItems, setCartItems] = useState([]);
+  const { items: cartItems, count: cartCount } = useCart();
   const [isCartDrawerOpen, setIsCartDrawerOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
@@ -49,23 +49,6 @@ const Header = () => {
     }
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  useEffect(() => {
-    const fetchCartItems = async () => {
-      try {
-        const response = await cartService.getCartItems();
-        const items = !response.success ? [] : (Array.isArray(response.data) ? response.data : (response.data?.items || []));
-        // Items saved for later are not in the cart.
-        setCartItems(items.filter((item) => !item.saveForLater));
-      } catch {
-        setCartItems([]);
-      }
-    };
-    fetchCartItems();
-    const handleCartUpdate = () => fetchCartItems();
-    window.addEventListener('cartUpdate', handleCartUpdate);
-    return () => window.removeEventListener('cartUpdate', handleCartUpdate);
   }, []);
 
   // The drawer closes when the page changes ("Added to your cart" has its own buttons).
@@ -92,8 +75,6 @@ const Header = () => {
       setIsCartDrawerOpen(true);
     }
   };
-
-  const cartCount = cartItems.reduce((n, item) => n + (Number(item.quantity) || 1), 0);
 
   const iconButton = 'relative flex h-10 items-center justify-center rounded-lg px-2 text-gray-800 hover:bg-gray-100';
 
