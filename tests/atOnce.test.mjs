@@ -45,12 +45,23 @@ test('a server that never switches is not asked for ever', async () => {
   assert.deepEqual([seen, calls], [[true, false, 'sorry'], 2]);
 });
 
-test('after the page is left, nothing is shown any more', async () => {
-  const seen = [];
-  const heart = createSwitch({ on: false, show: (v) => seen.push(v), send: async () => { await tick(); throw new Error('no'); }, failed: () => seen.push('sorry') });
-  const done = heart.flip(); heart.leave(); await done;
-  assert.deepEqual(seen, [true]);
+test('it says once what is true now, when the shop has answered', async () => {
+  let server = false; const said = [];
+  const heart = createSwitch({ on: false, show: () => {}, failed: assert.fail, done: (on) => said.push(on), send: async () => { await tick(); server = !server; return server; } });
+  await Promise.all([heart.flip(), heart.flip(), heart.flip()]);
+  assert.deepEqual(said, [true]);
+  await heart.flip();
+  assert.deepEqual(said, [true, false]);
 });
+
+for (const [how, send] of [['took it', async () => { await tick(); return true; }], ['refused', async () => { await tick(); throw new Error('no'); }]]) {
+  test(`after the page is left nothing is shown or said any more (the shop ${how})`, async () => {
+    const seen = [];
+    const heart = createSwitch({ on: false, show: (v) => seen.push(v), send, failed: () => seen.push('sorry'), done: () => seen.push('added') });
+    const answered = heart.flip(); heart.leave(); await answered;
+    assert.deepEqual(seen, [true]);
+  });
+}
 
 test('the number on the cart counts what is on its way, until the shop has answered', async () => {
   const told = [];

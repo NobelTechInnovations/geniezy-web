@@ -5,9 +5,10 @@
  *   show(on)   what the button looks like now
  *   send()     switches it on the server, answers what is true there now
  *   failed()   the server refused: the button is back as it was
- * leave() when the page closes: the call goes on, nothing is shown any more.
+ *   done(on)   once, when it is on the server as the last tap wished
+ * leave() when the page closes: the call goes on, nothing is shown or said any more.
  */
-export function createSwitch({ on, show, send, failed }) {
+export function createSwitch({ on, show, send, failed, done = () => {} }) {
   let wished = on;
   let known = on;
   let touched = false;
@@ -26,9 +27,11 @@ export function createSwitch({ on, show, send, failed }) {
     } catch {
       wished = known;
       if (here) { show(known); failed(); }
+      return;
     } finally {
       going = null;
     }
+    if (here) done(known);
   };
 
   return {

@@ -33,10 +33,7 @@ async function putInCart(productData) {
           productId: gspin,
           quantity: quantity,
           sku: p_sku,
-          type: type === 'simple' ? 'simple' : 'variable_combination',
-          ...(type === 'variable' && productData.selected_combination && {
-            selected_combination: productData.selected_combination
-          })
+          type: type === 'simple' ? 'simple' : 'variable_combination'
         }, {
           params: at()
         });

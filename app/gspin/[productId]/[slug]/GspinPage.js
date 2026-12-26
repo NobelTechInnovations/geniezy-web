@@ -291,13 +291,17 @@ const ProductPage = ({ params, first }) => {
         price: product?.price,
         sellerName: product?.seller?.businessName || product?.seller?.name,
       });
-      const on = Boolean(res?.data?.wishlisted);
-      if (on === heart.current.on) showToast(on ? 'Added to wishlist' : 'Removed from wishlist');
-      return on;
+      return Boolean(res?.data?.wishlisted);
     };
     const start = (on) => {
       setIsWishlisted(on);
-      heart.current = createSwitch({ on, show: setIsWishlisted, send, failed: () => showToast('Could not update wishlist', 'error') });
+      heart.current = createSwitch({
+        on,
+        show: setIsWishlisted,
+        send,
+        done: (saved) => showToast(saved ? 'Added to wishlist' : 'Removed from wishlist'),
+        failed: () => showToast('Could not update wishlist', 'error'),
+      });
       return heart.current;
     };
     const first = start(false);
@@ -369,6 +373,13 @@ const ProductPage = ({ params, first }) => {
     return response;
   };
 
+  // On to the next page. The button that was pressed stays off until this one is gone
+  // (it waits for a promise that never ends): a double click isn't a second item.
+  const goOn = (address) => {
+    router.push(address);
+    return new Promise(() => {});
+  };
+
   // Shown at once and sent at the same moment; a refusal takes it back.
   const handleAddToCart = async () => {
     await request.current.promise; // an option picked a moment ago: its name and photo
@@ -380,8 +391,7 @@ const ProductPage = ({ params, first }) => {
       setAdding({ sending, back: window.location.pathname + window.location.search });
       const params = new URLSearchParams({ itemName: product.title });
       if (product.images?.[0]) params.set('itemImage', product.images[0]);
-      router.push(`/gp/cart?${params}`);
-      return;
+      await goOn(`/gp/cart?${params}`);
     }
     // Phone: a message; the buyer stays on the product.
     const takeBack = showToast(`"${product.title}" added to cart`);
@@ -401,7 +411,7 @@ const ProductPage = ({ params, first }) => {
       if (response.success) {
         // A guest's item waits in the cart on this device and joins their
         // account cart when they sign in; then straight on to checkout.
-        router.push(signedIn() ? '/checkout' : loginUrl('/checkout'));
+        await goOn(signedIn() ? '/checkout' : loginUrl('/checkout'));
       } else {
         showToast(response.message || 'Could not proceed to checkout', 'error');
       }

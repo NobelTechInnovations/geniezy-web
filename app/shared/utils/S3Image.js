@@ -26,10 +26,9 @@ const S3Image = ({ src: given, alt = 'Product image', sizes, first = false, clas
   // A picture can be there, or be broken, before the page's scripts run: then no event comes any more.
   useEffect(() => {
     const el = img.current;
-    if (!el?.complete) return undefined;
-    let here = true;
-    el.decode().then(() => here && setLoaded(shown), () => here && setBroken((all) => [...all, shown]));
-    return () => { here = false; };
+    if (!el?.complete) return;
+    if (el.naturalWidth) setLoaded(shown);
+    else el.src = el.src; // asked for again: then the event that was missed comes
   }, [shown]);
 
   if (!shown) {
