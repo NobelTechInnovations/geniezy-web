@@ -35,7 +35,7 @@ import useOrderPolicy, { returnLabel } from '@/app/hooks/useOrderPolicy';
 
 
 
-const ProductPage = ({ params }) => {
+const ProductPage = ({ params, first }) => {
   const [selectedImage, setSelectedImage] = useState(0);
   const [quantity, setQuantity] = useState(1);
   const [exchange, setExchange] = useState('no');
@@ -412,7 +412,7 @@ const ProductPage = ({ params }) => {
   };
 
   if (loading) {
-    return <ProductSkeleton />;
+    return <ProductSkeleton first={first} />;
   }
 
   if (error) {

@@ -1,5 +1,7 @@
 import { Suspense } from "react";
 import GspinPage from "./GspinPage";
+import ProductSkeleton from "@/app/components/product-detail/ProductSkeleton";
+import { firstLook } from "@/app/shared/firstLook";
 
 // Search engines and link previews read this: the seller's search title and
 // description (written by the seller or by AI), else the product's own title
@@ -40,10 +42,16 @@ export async function generateMetadata({ params }) {
   };
 }
 
-export default function Page({ params }) {
+/** The photo and the name come with the page itself; the rest once its program runs. */
+async function Product({ params, searchParams }) {
+  const [{ productId }, { p_sku }] = await Promise.all([params, searchParams]);
+  return <GspinPage params={params} first={firstLook(await productInfo(productId), p_sku)} />;
+}
+
+export default function Page({ params, searchParams }) {
   return (
-    <Suspense fallback={<div>Loading...</div>}>
-      <GspinPage params={params} />
+    <Suspense fallback={<ProductSkeleton />}>
+      <Product params={params} searchParams={searchParams} />
     </Suspense>
   );
 }

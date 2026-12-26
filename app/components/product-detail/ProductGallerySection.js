@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { FiChevronLeft, FiChevronRight } from 'react-icons/fi';
 import S3Image from "@/app/shared/utils/S3Image";
+import { LARGE_SIZES } from '@/app/shared/photo';
 
-const LARGE = '(min-width: 1024px) 36vw, 88vw';
 const arrow = 'absolute top-1/2 -translate-y-1/2 flex h-11 w-11 items-center justify-center rounded-full border border-gray-200 bg-white text-gray-800 shadow-md hover:border-gray-300';
 
 /**
@@ -104,7 +104,7 @@ const ProductGallerySection = ({ selectedImage, setSelectedImage, productData })
               className="h-full w-full motion-safe:transition-transform motion-safe:duration-150"
               style={zoom ? { transform: 'scale(2)', transformOrigin: `${zoom.x}% ${zoom.y}%` } : undefined}
             >
-              <S3Image src={current} alt={`${title}, photo ${selectedImage + 1}`} sizes={zoom ? '72vw' : LARGE} first className="h-full w-full object-contain p-4" />
+              <S3Image src={current} alt={`${title}, photo ${selectedImage + 1}`} sizes={zoom ? '72vw' : LARGE_SIZES} first className="h-full w-full object-contain p-4" />
             </div>
             {count > 1 && (
               <>
@@ -134,7 +134,7 @@ const ProductGallerySection = ({ selectedImage, setSelectedImage, productData })
             >
               {images.map((img, i) => (
                 <div key={`${img}-${i}`} className="h-full w-full shrink-0 snap-center">
-                  <S3Image src={img} alt={`${title}, photo ${i + 1}`} sizes={LARGE} first={i === 0} className="h-full w-full object-contain p-3" />
+                  <S3Image src={img} alt={`${title}, photo ${i + 1}`} sizes={LARGE_SIZES} first={i === 0} className="h-full w-full object-contain p-3" />
                 </div>
               ))}
             </div>
