@@ -21,6 +21,11 @@ import { loginUrl, signedIn as isSignedIn } from '../services/session';
 import { cartStop } from '../shared/control';
 import useSiteInfo from '../hooks/useSiteInfo';
 
+// The grey page and the real one have the same frame, so nothing moves when the items come.
+const PAGE = 'min-h-screen bg-canvas px-3 pt-4 sm:px-4 md:pb-10 md:pt-6';
+const COLUMNS = 'mx-auto grid max-w-7xl grid-cols-1 items-start gap-4 lg:gap-x-5';
+const WITH_BOX = 'lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr]';
+
 const NOTE_TONE = { bad: 'text-red-700', warn: 'text-amber-800', good: 'text-brand' };
 
 /** Sponsored products from the categories in the cart: real seller campaigns, nothing when none run. */
@@ -219,9 +224,9 @@ export default function CartPage() {
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-canvas px-3 py-4 sm:px-4">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 lg:flex-row">
-          <div className="card flex-1 p-5">
+      <main className={PAGE}>
+        <div className={`${COLUMNS} ${WITH_BOX}`}>
+          <div className="card p-5">
             <Skeleton className="h-7 w-48" />
             {[1, 2, 3].map((i) => (
               <div key={i} className="mt-5 flex gap-4 border-t border-gray-200 pt-5">
@@ -234,7 +239,8 @@ export default function CartPage() {
               </div>
             ))}
           </div>
-          <aside className="w-full shrink-0 lg:w-80">
+          {/* Not on a phone: how many items will be above it isn't known yet. */}
+          <aside className="hidden lg:block">
             <div className="card flex flex-col gap-3 p-5">
               <Skeleton className="h-6 w-3/4" />
               <Skeleton className="h-10 w-full" />
@@ -246,9 +252,9 @@ export default function CartPage() {
   }
 
   return (
-    <main className="min-h-screen bg-canvas px-3 pt-4 sm:px-4 md:pb-10 md:pt-6">
-      <div className="mx-auto flex max-w-7xl flex-col items-start gap-4 lg:flex-row lg:gap-5">
-        <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
+    <main className={PAGE}>
+      <div className={`${COLUMNS} ${active.length > 0 ? WITH_BOX : ''}`}>
+        <div className="flex min-w-0 flex-col gap-4">
           {/* ── Shopping cart ─────────────────────────────────────────── */}
           <section aria-labelledby="cart-title" className="card px-4 pb-4 pt-5 sm:px-6">
             <div className="flex items-end justify-between border-b border-gray-200 pb-2">
@@ -387,18 +393,11 @@ export default function CartPage() {
               </ul>
             </section>
           )}
-
-          {active.length > 0 && (
-            <RecommendationRail context="cart" cartProductIds={active.map((l) => l.productId).filter(Boolean)} />
-          )}
-          {active.length > 0 && (
-            <CartSponsored productIds={[...new Set(active.map((l) => l.productId).filter(Boolean))]} />
-          )}
         </div>
 
         {/* ── Subtotal box ──────────────────────────────────────────────── */}
         {active.length > 0 && (
-          <aside aria-label="Order summary" className="w-full shrink-0 lg:sticky lg:top-[calc(var(--header-h)+16px)] lg:w-80">
+          <aside aria-label="Order summary" className="lg:sticky lg:top-[calc(var(--header-h)+16px)] lg:row-span-2">
             <div className="card p-5">
               <p className="text-[18px] text-gray-900">
                 Subtotal ({itemsWord(count)}): <span className="font-semibold">{formatIndianPrice(subtotal)}</span>
@@ -437,6 +436,14 @@ export default function CartPage() {
               </p>
             </div>
           </aside>
+        )}
+
+        {/* ── Suggestions: under the box on a phone, under the items on a large screen ── */}
+        {active.length > 0 && (
+          <div className="flex min-w-0 flex-col gap-4 empty:hidden">
+            <RecommendationRail context="cart" cartProductIds={active.map((l) => l.productId).filter(Boolean)} />
+            <CartSponsored productIds={[...new Set(active.map((l) => l.productId).filter(Boolean))]} />
+          </div>
         )}
       </div>
 

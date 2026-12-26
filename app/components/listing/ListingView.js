@@ -227,7 +227,8 @@ export default function ListingView({ mode, categoryId = null, query = '', onCat
   );
 
   return (
-    <div className="w-full bg-canvas">
+    // A screen high from the start, so the footer below can’t jump when the products come.
+    <div className="min-h-screen w-full bg-canvas">
       <div className="w-full px-3 pb-8 pt-3 sm:px-4 lg:px-6">
         {/* Breadcrumb */}
         {mode === 'category' && (

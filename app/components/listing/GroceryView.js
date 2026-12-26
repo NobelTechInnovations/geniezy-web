@@ -502,7 +502,7 @@ export default function GroceryView({
   const crumbs = data?.breadcrumb || menuPath || [];
 
   return (
-    <div className="w-full bg-canvas">
+    <div className="min-h-screen w-full bg-canvas">
       <div className="w-full px-3 pb-8 pt-3 sm:px-4 lg:px-6">
         {crumbs.length > 0 && (
           <nav aria-label="Breadcrumb" className="mb-3 overflow-x-auto whitespace-nowrap text-xs text-gray-600 [scrollbar-width:none]">

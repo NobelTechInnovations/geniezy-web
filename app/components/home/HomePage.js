@@ -4,6 +4,7 @@ import { Fragment, useEffect, useState } from 'react';
 import Link from 'next/link';
 import ProductRow from '../common/products/ProductRow';
 import LocationPrompt from '../common/LocationPrompt';
+import Skeleton from '../ui/Skeleton';
 import SponsoredSpace from '../ads/SponsoredSpace';
 import OyklaneSpace from '../ads/OyklaneSpace';
 import HeroCarousel from './HeroCarousel';
@@ -35,13 +36,19 @@ const inFours = (list) => list.reduce((out, item, i) => {
   return out;
 }, []);
 
-/** Phones: departments as a swipeable strip (the header menu covers larger screens). */
-function Departments({ departments }) {
-  if (!departments?.length) return null;
+/** Phones: departments as a swipeable strip (the header menu covers larger screens). Grey until they are known, so what is below stays where it is. */
+function Departments({ departments, loading }) {
+  if (!loading && !departments?.length) return null;
   return (
     <nav aria-label="Departments" className="border-b border-gray-200 bg-white md:hidden">
       <ul className="flex gap-1 overflow-x-auto px-2 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-        {departments.map((d) => {
+        {loading && [1, 2, 3, 4, 5, 6].map((i) => (
+          <li key={i} aria-hidden="true" className="flex w-[72px] shrink-0 flex-col items-center gap-1 px-1 py-1">
+            <Skeleton className="h-11 w-11" rounded="rounded-full" />
+            <span className="flex h-[27.5px] items-center"><Skeleton className="h-2.5 w-12" /></span>
+          </li>
+        ))}
+        {departments?.map((d) => {
           const Icon = categoryIcon(d);
           return (
             <li key={d._id} className="shrink-0">
@@ -49,7 +56,7 @@ function Departments({ departments }) {
                 <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-soft text-brand group-hover:bg-brand group-hover:text-white">
                   <Icon className="h-5 w-5" aria-hidden="true" />
                 </span>
-                <span className="line-clamp-2 text-[11px] font-medium leading-tight text-gray-800">{d.name}</span>
+                <span className="line-clamp-2 min-h-[27.5px] text-[11px] font-medium leading-tight text-gray-800">{d.name}</span>
               </Link>
             </li>
           );
@@ -148,7 +155,7 @@ export default function HomePage() {
 
   return (
     <div className="w-full bg-canvas">
-      <Departments departments={feed?.departments} />
+      <Departments departments={feed?.departments} loading={loading} />
       {on.slides && <HeroCarousel slides={feed?.hero || []} loading={loading} alone={!overlap} />}
 
       <div className={`relative z-10 flex w-full flex-col gap-4 px-3 pb-8 sm:gap-5 sm:px-4 lg:px-6 ${overlap ? 'mt-3 lg:-mt-40' : 'mt-3'}`}>

@@ -8,7 +8,7 @@ export async function generateMetadata({ searchParams }) {
 
 export default function Page() {
   return (
-    <Suspense fallback={<div className="min-h-[60vh] w-full bg-canvas" aria-busy="true" />}>
+    <Suspense fallback={<div className="min-h-screen w-full bg-canvas" aria-busy="true" />}>
       <SearchResultsClient />
     </Suspense>
   );
