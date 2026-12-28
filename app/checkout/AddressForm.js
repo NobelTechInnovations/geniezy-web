@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { LocateFixed } from 'lucide-react';
 import { accountApi } from '../redux/services/apiService';
-import { locateBuyer, placeOfPincode } from '../services/deliveryLocation';
+import { locateBuyer, pinToSend, placeOfPincode } from '../services/deliveryLocation';
 
 const EMPTY = { address: '', landmark: '', city: '', state: '', pincode: '', addressType: 'home', isDefault: true, name: '', phone: '' };
 const digits = (v) => String(v).replace(/\D/g, '').replace(/^(91|0)(?=\d{10}$)/, '').slice(0, 12);
@@ -29,7 +29,7 @@ export default function AddressForm({ onSaved, onCancel, makeDefault = true, nea
   const [error, setError] = useState('');
   const [locating, setLocating] = useState(false);
   const [note, setNote] = useState(start ? 'City and pincode are from your delivery location. Change them if this order goes somewhere else.' : '');
-  const [point, setPoint] = useState(null); // from the device, for this pincode only
+  const [point, setPoint] = useState(null); // from the device
   const lastPin = useRef(old?.pincode || start?.pincode || '');
 
   const locate = async () => {
@@ -43,7 +43,7 @@ export default function AddressForm({ onSaved, onCancel, makeDefault = true, nea
       const street = p.address.replace(/\s*\d{6}$/, '').split(', ').filter((x) => x !== p.city && x !== p.state).join(', ');
       lastPin.current = p.pincode || '';
       setForm((f) => ({ ...f, address: street || f.address, city: p.city || f.city, state: p.state || f.state, pincode: p.pincode || f.pincode }));
-      setPoint(p.rough ? null : { latitude: p.latitude, longitude: p.longitude, pincode: p.pincode || '' });
+      setPoint(p.rough ? null : { latitude: p.latitude, longitude: p.longitude, exact: p.exact });
       setNote(p.rough
         ? `Your device could only place you within about ${p.rough} km. Check every line.`
         : `Add your flat or house number${p.sure ? '' : ' and check the pincode'}.`);
@@ -84,15 +84,13 @@ export default function AddressForm({ onSaved, onCancel, makeDefault = true, nea
     setSaving(true);
     try {
       // The place on the map stays as it was saved, unless the address moved to another pincode.
-      const was = old?.location?.coordinates;
-      const at = point || (was && form.pincode.trim() === old.pincode ? { latitude: was[1], longitude: was[0] } : null);
       onSaved(await accountApi.saveAddress({
         ...form,
         pincode: form.pincode.trim(),
         country: 'India',
         name: other ? form.name.trim() : '',
         phone: other ? form.phone : '',
-        ...(at && { latitude: at.latitude, longitude: at.longitude }),
+        ...pinToSend(point, old, form),
       }, old?._id));
     } catch (err) {
       setError(err.response?.data?.message || err.message || 'We couldn’t save this address. Try again.');

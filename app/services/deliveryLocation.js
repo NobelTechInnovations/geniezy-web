@@ -8,6 +8,7 @@ const KEY = 'user_location';
 const KEEP_DAYS = 30;
 const VERSION = 2; // 2: names without "Municipal Corporation", checked pincodes
 const ROUGH_METRES = 1000;
+const EXACT_METRES = 100;
 /** Fired on window whenever the delivery location changes. */
 export const LOCATION_EVENT = 'oykloom:location';
 
@@ -90,11 +91,27 @@ async function currentPosition() {
   return { latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracy: Math.round(pos.coords.accuracy || 0) };
 }
 
+/** Sure enough of itself for a pin the driver is held to (they mark a delivery only near it). */
+export const exactFix = (accuracy) => Number(accuracy) > 0 && Number(accuracy) <= EXACT_METRES;
+
+const line = (s) => String(s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+/**
+ * The pin to save with an address: the device's own (`point`), else the one it had. Another address line inside the
+ * same pincode keeps the old pin, but only as roughly right; another pincode has none: the server finds it.
+ */
+export function pinToSend(point, old, form) {
+  if (point) return { latitude: point.latitude, longitude: point.longitude, exact: point.exact === true };
+  const was = old?.location?.coordinates;
+  if (!was || String(form.pincode).trim() !== old.pincode) return {};
+  return { latitude: was[1], longitude: was[0], exact: old.exact === true && line(form.address) === line(old.address) };
+}
+
 /**
  * Where the buyer is now: a place to deliver to, plus
  *   sure   false when the pincode is a guess or the device was only roughly
  *          right: show it for the buyer to check before saving
  *   rough  the device's own error in km, when it is over 1 km
+ *   exact  the point is good enough for a pin the driver is held to
  */
 export async function locateBuyer() {
   const point = await currentPosition();
@@ -105,6 +122,7 @@ export async function locateBuyer() {
     latitude: point.latitude,
     longitude: point.longitude,
     rough,
+    exact: exactFix(point.accuracy),
     sure: Boolean(place?.label && place.pincode && place.pincode_sure !== false && !rough),
   };
 }
