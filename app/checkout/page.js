@@ -147,7 +147,7 @@ export default function CheckoutPage() {
   const itemCount = items.reduce((n, i) => n + (Number(i.quantity) || 1), 0); // pieces, as in the cart
   const bill = billOf({ cart, extras, codMax: methods.cod_max });
   const { subtotal, platformFee, handlingFee, deliveryFee, discount, toPay, nothingToPay } = bill;
-  const rows = payRows({ methods, bill });
+  const rows = payRows({ methods, bill, used: addressData?.paidWith });
   const picked = pickedRow(rows, way);
   const balance = Number(extras?.balance?.total) || 0;
   const showOffers = (extras?.offers?.length || 0) > 0;
@@ -304,7 +304,10 @@ export default function CheckoutPage() {
                     <label key={r.id} className={`flex min-h-14 items-center gap-3 px-4 py-2.5 has-[:focus-visible]:outline-2 has-[:focus-visible]:-outline-offset-2 has-[:focus-visible]:outline-gray-900 ${on ? 'bg-gray-100' : r.off ? '' : 'hover:bg-gray-50'} ${r.off ? '' : 'cursor-pointer'}`}>
                       <input type="radio" name="paymentMethod" value={r.id} checked={on} disabled={r.off} onChange={() => setWay(r.id)} className="h-4 w-4 shrink-0 cursor-pointer accent-gray-900 outline-none disabled:cursor-not-allowed" />
                       <span className="min-w-0 flex-1">
-                        <span className={`block text-sm ${r.off ? 'text-gray-500' : 'text-gray-900'} ${on ? 'font-semibold' : 'font-medium'}`}>{r.title}</span>
+                        <span className={`block text-sm ${r.off ? 'text-gray-500' : 'text-gray-900'} ${on ? 'font-semibold' : 'font-medium'}`}>
+                          {r.title}
+                          {r.last && <span className="ml-2 rounded-sm bg-gray-200 px-1.5 py-0.5 text-[11px] font-medium text-gray-700">Last used</span>}
+                        </span>
                         <span className="block text-[13px] text-gray-600">{r.text}</span>
                       </span>
                       <Icon className={`h-5 w-5 shrink-0 ${r.off ? 'text-gray-400' : 'text-gray-600'}`} strokeWidth={1.6} aria-hidden="true" />

@@ -45,6 +45,17 @@ test('cash over the limit can’t be picked while there is another way', () => {
   assert.equal(only[0].off, false); // the server explains
 });
 
+test('the way used last comes first and says with what, unless this order can’t use it', () => {
+  const used = [{ way: 'card', detail: 'Credit card ending 2346' }, { way: 'upi' }];
+  const rows = payRows({ methods: all, bill: bill(3000), used });
+  assert.deepEqual(titles(rows).slice(0, 3), ['Credit or debit card', 'UPI', 'Net banking']);
+  assert.deepEqual([rows[0].last, rows[0].text], [true, 'Credit card ending 2346']);
+  assert.equal(pickedRow(rows, '').id, 'card');
+  assert.equal(rows.filter((r) => r.last).length, 1);
+  assert.equal(pickedRow(payRows({ methods: all, bill: bill(3000), used: [{ way: 'cod', detail: '' }] }), '').id, 'cod');
+  assert.equal(pickedRow(payRows({ methods: all, bill: bill(25000), used: [{ way: 'cod' }] }), '').id, 'upi');
+});
+
 test('no cash on delivery: only the online ways', () => {
   assert.deepEqual(titles(payRows({ methods: { cod: false, payu: true, payu_ways: [{ id: 'upi' }] }, bill: bill(100) })), ['UPI']);
 });

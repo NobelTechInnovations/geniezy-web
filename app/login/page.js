@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useState, useEffect } from 'react';
+import { Suspense, useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Logo from '../components/brand/Logo';
 import { useDispatch, useSelector } from 'react-redux';
@@ -10,6 +10,7 @@ import { loginStart, loginSuccess, loginFailure } from '../redux/features/authSl
 import { getAnonymousId, clearAnonymousId } from '../services/browsingHistory/anonymousId';
 import { cartService } from '../services/cart/cartService';
 import { person, safePath, signedIn, startSession } from '../services/session';
+import { codeAfter } from './code';
 
 // "Continue with Google": the ticket and where to go after, kept in this tab while Google asks.
 const GOOGLE_KEY = 'oy.google';
@@ -169,13 +170,15 @@ function LoginForm() {
   };
 
   // ── OTP verify ───────────────────────────────────────────────────────
-  const handleOtpSubmit = async (e) => {
-    e.preventDefault();
+  const checking = useRef(false);
+  const verify = async (code) => {
+    if (checking.current) return;
+    checking.current = true;
     setError('');
     setLoading(true);
     dispatch(loginStart());
     try {
-      const response = await api.post('/v1/shop/auth/verify-otp', { phone: phoneNumber, otp, session: 'cookie', anonId: getAnonymousId(), ...(google ? { google: google.link } : {}) });
+      const response = await api.post('/v1/shop/auth/verify-otp', { phone: phoneNumber, otp: code, session: 'cookie', anonId: getAnonymousId(), ...(google ? { google: google.link } : {}) });
       if (response.data.success) {
         const { customer } = response.data.data;
         if (!customer.name) {
@@ -189,12 +192,22 @@ function LoginForm() {
         dispatch(loginFailure(response.data.message));
       }
     } catch (err) {
-      const msg = err.response?.data?.message || 'Invalid OTP';
+      const msg = err.response ? err.response.data?.message || 'Something went wrong. Please try again.' : 'No internet connection. Please try again.';
       setError(msg);
+      if (err.response?.status < 500) setOtp(''); // a wrong code; without a connection it stays, to try again
       dispatch(loginFailure(msg));
     } finally {
       setLoading(false);
+      checking.current = false;
     }
+  };
+
+  // The last digit checks the code by itself: typed, pasted, or filled in by the phone from the SMS.
+  const handleOtpChange = (e) => {
+    if (loading) return;
+    const code = codeAfter(otp, e.target.value, 6);
+    setOtp(code);
+    if (code.length === 6) verify(code);
   };
 
   // ── Profile complete (new user) ───────────────────────────────────────
@@ -292,7 +305,7 @@ function LoginForm() {
                   </p>
                 </form>
               ) : (
-                <form onSubmit={handleOtpSubmit} className="flex flex-col gap-3">
+                <form onSubmit={(e) => { e.preventDefault(); verify(otp); }} className="flex flex-col gap-3">
                   {devOtpHint && (
                     <p className="text-xs text-center rounded-lg border border-amber-200 bg-amber-50 text-amber-900 px-3 py-2">
                       Dev mode — OTP: <strong>{devOtpHint}</strong>
@@ -306,12 +319,11 @@ function LoginForm() {
                     autoComplete="one-time-code"
                     autoFocus
                     value={otp}
-                    onChange={(e) => setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    onChange={handleOtpChange}
                     className="field px-4 py-3 text-sm tracking-[0.3em] font-mono text-center"
                     placeholder="Enter 6-digit OTP"
                     required
                     pattern="[0-9]{6}"
-                    maxLength="6"
                     inputMode="numeric"
                   />
                   <button

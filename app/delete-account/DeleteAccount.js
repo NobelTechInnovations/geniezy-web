@@ -175,6 +175,14 @@ export default function DeleteAccount() {
           </div>
         </form>
       )}
+
+      <section className="card mt-6 p-5">
+        <h2 className="font-semibold text-gray-900">Restaurant partners</h2>
+        <p className="mt-1 text-sm text-gray-600">
+          Your login in the Oykloom Partner app is a separate account. Delete it there, under <strong>Restaurant ▸ Your profile ▸ Delete your login</strong>. Your restaurants are
+          closed with it; their orders, payouts and tax papers stay on record, and what they are still owed is paid out.
+        </p>
+      </section>
     </Shell>
   );
 }

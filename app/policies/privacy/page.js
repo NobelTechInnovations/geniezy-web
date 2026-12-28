@@ -22,7 +22,7 @@ const SECTIONS = [
 
 export default function PrivacyPage() {
   return (
-    <PolicyPage title="Privacy policy" updated="24 December 2026" intro="This policy explains what personal data Oykloom handles when you shop, sell or deliver with us, on this website and in our apps, and the choices you have.">
+    <PolicyPage title="Privacy policy" updated="27 December 2026" intro="This policy explains what personal data Oykloom handles when you shop, sell or deliver with us, on this website and in our apps, and the choices you have.">
       <Contents items={SECTIONS} />
 
       <H2 id="who">1. Who we are</H2>
@@ -73,6 +73,7 @@ export default function PrivacyPage() {
         <li><strong>Google</strong>, if you choose “Continue with Google”: it learns that you signed in to Oykloom.</li>
         <li><strong>Our AI provider</strong>, when you chat with customer care: an AI answers first. It gets what you write there and your last five orders (number, date, status, amount and how you paid), not your name, phone number or address unless you write them. Ask for a person at any time.</li>
         <li><strong>Oyklane Ads</strong>, which supplies the ads marked “Ads by Oyklane”: the address and category of the page you are on, your IP address, browser or phone type, screen width and a random number (deleted when you close the tab; in our app, when you delete the app), to choose an ad, limit how often you see it, count views, clicks and visitors, and spot false clicks. If you allow personalisation, also the words you searched. Never your name, phone number, email, address or orders. See the <A href="/policies/cookies">cookie policy</A>.</li>
+        <li><strong>OpenFreeMap</strong>, whose maps our apps show: your IP address and the part of the map on your screen. It is not told who you are or what you ordered.</li>
         <li><strong>Cloud hosting and storage providers</strong> that run our servers.</li>
         <li><strong>Government authorities</strong>, when the law requires it.</li>
       </List>

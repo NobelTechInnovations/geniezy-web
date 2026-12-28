@@ -17,8 +17,11 @@ const ONLINE = new Map(Object.entries({
   online: { title: 'Pay online', text: () => 'UPI, cards, net banking and more.' }, // PayU hasn't said what it takes
 }));
 
-/** bill: from bill.js. → [{ id, title, text, off }], off = shown, but not for this bill. */
-export function payRows({ methods, bill }) {
+/**
+ * bill: from bill.js · used: how the buyer paid before, the newest first (paidWith of the account): that way comes first.
+ * → [{ id, title, text, off, last }], off = shown, but not for this bill.
+ */
+export function payRows({ methods, bill, used }) {
   const ways = methods.payu ? (methods.payu_ways?.length ? methods.payu_ways : [{ id: 'online' }]) : [];
   const rows = ways.filter((w) => ONLINE.has(w.id)).map((w) => {
     const off = bill.toPay < (w.min || 0);
@@ -33,7 +36,8 @@ export function payRows({ methods, bill }) {
       off,
     });
   }
-  return rows;
+  const last = rows.find((r) => r.id === used?.[0]?.way && !r.off);
+  return last ? [{ ...last, last: true, text: used[0].detail || last.text }, ...rows.filter((r) => r !== last)] : rows;
 }
 
 /** The row in use: the buyer's choice while it can be used, else the first that can. */
