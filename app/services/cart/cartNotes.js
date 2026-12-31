@@ -9,9 +9,9 @@ const MOST = 99; // what one order takes of an item, as on the server
 
 /** What the buyer should know about a line: [{ text, tone: 'bad' | 'warn' | 'good' }]. */
 export function notesOf(line) {
-  if (line.problem === 'gone') return [{ text: 'Not sold any more', tone: 'bad' }];
+  if (line.problem === 'gone') return [{ text: line.ownShop ? 'From your own shop: you can’t buy it yourself' : 'Not sold any more', tone: 'bad' }];
   const notes = [];
-  if (line.problem === 'out_of_stock') notes.push({ text: 'Out of stock right now', tone: 'bad' });
+  if (line.problem === 'out_of_stock') notes.push({ text: line.ownShop ? 'Only your own shop has it near you right now' : 'Out of stock right now', tone: 'bad' });
   else if (line.stock != null && (line.stock <= 5 || line.quantity >= line.stock)) notes.push({ text: `Only ${line.stock} left`, tone: line.problem ? 'bad' : 'warn' });
   const more = line.priceWas ? line.price - line.priceWas : 0;
   if (more) notes.push({ text: `${rupees(Math.abs(more))} ${more > 0 ? 'more' : 'less'} than when you ${line.saved ? 'saved' : 'added'} it`, tone: more > 0 ? 'warn' : 'good' });

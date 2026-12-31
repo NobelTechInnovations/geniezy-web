@@ -12,6 +12,8 @@ test('an item with nothing to say has no notes', () => {
 
 test('what stops an item, and how few are left', () => {
   assert.deepEqual(texts({ problem: 'gone' }), ['bad: Not sold any more']);
+  assert.deepEqual(texts({ problem: 'gone', ownShop: true }), ['bad: From your own shop: you can’t buy it yourself']);
+  assert.deepEqual(texts({ problem: 'out_of_stock', stock: 0, ownShop: true }), ['bad: Only your own shop has it near you right now']);
   assert.deepEqual(texts({ problem: 'out_of_stock', stock: 0 }), ['bad: Out of stock right now']);
   assert.deepEqual(texts({ problem: 'too_few', stock: 1 }), ['bad: Only 1 left']);
   assert.deepEqual(texts({ stock: 5 }), ['warn: Only 5 left']);

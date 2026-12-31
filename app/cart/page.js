@@ -71,6 +71,7 @@ function fromApi(raw) {
     mrp: Number(raw.mrp) || null,
     priceWas: Number(raw.price_was) || null, // what it cost when it was added
     problem: raw.problem || (raw.on_sale === false ? 'gone' : null), // why it can't be ordered as it is
+    ownShop: raw.own_shop === true, // because the buyer runs the shop
   };
 }
 

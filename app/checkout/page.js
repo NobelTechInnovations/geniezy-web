@@ -66,7 +66,7 @@ function Item({ item }) {
 
 const asLine = (item) => ({
   name: item.productDetails?.title || 'this item', price: Number(item.price) || 0, quantity: item.quantity ?? 1,
-  stock: item.stock ?? null, priceWas: Number(item.price_was) || null, problem: item.problem || null,
+  stock: item.stock ?? null, priceWas: Number(item.price_was) || null, problem: item.problem || null, ownShop: item.own_shop === true,
 });
 
 const linkClass = 'text-gray-900 underline underline-offset-2 hover:no-underline';
